@@ -1,0 +1,15 @@
+# Dependencias y build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Variables locales (VITE_API_PERSONAL, VITE_API_PROXY_TARGET, ...)
+.env
+.env.*
+!.env.example
+
+# Sistema / editores
+.DS_Store
+*.log
+.vscode/
+.idea/
