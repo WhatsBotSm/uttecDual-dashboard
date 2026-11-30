@@ -5,24 +5,51 @@ import { Card } from '../../components/Card'
 import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
 import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../../components/ui'
+import { etiquetaPrograma } from '../../components/PerfilAcademico'
 import { api, mensajeError } from '../../lib/api'
-import type { Rol } from '../../lib/types'
+import type { PerfilAlumno, ProgramaOpt, Rol } from '../../lib/types'
 
-interface Fila { id_cat_user: number; rol: Rol; activo: boolean; usuario: string; nombre_completo: string; telefono: string | null; matricula: string | null; cuatrimestre_actual: number | null; nombre_carrera: string | null; puesto: string | null; empresa: string | null; id_externo: string | null; asignado: boolean | null }
+// Cuenta y datos personales: api-svc-personal (GET /enlace/usuarios).
+interface Cuenta { id_cat_user: number; id_persona: number; rol: Rol; activo: boolean; usuario: string; nombre_completo: string; telefono: string | null; puesto: string | null; id_empresa: number | null; id_externo: string | null }
+// Fila de la tabla: la cuenta más su perfil académico (api-svc-academy: GET /enlace/alumnos), si es alumno.
+interface Fila extends Cuenta { perfil: PerfilAlumno | null }
 const ROLES: [Rol, string][] = [['ALUMNO', 'Alumnos'], ['MENTOR_ACADEMICO', 'Mentores académicos'], ['MENTOR_UE', 'Mentores de UE'], ['ENLACE_DUAL', 'Enlaces de Educación Dual']]
 
 export function EnlacePersonasPage() {
   const [rol, setRol] = useState<Rol>('ALUMNO')
-  const { datos, error, cargando, recargar } = useCarga(() => api.get<Fila[]>(`/enlace/usuarios?rol=${rol}`), [rol])
-  const progs = useCarga(() => api.get<{ id: number; nombre_carrera: string; version: string }[]>('/auth/programas'))
+  const { datos, error, cargando, recargar } = useCarga(async () => {
+    const cuentas = await api.get<Cuenta[]>(`/enlace/usuarios?rol=${rol}`)
+    if (rol !== 'ALUMNO') return cuentas.map((c): Fila => ({ ...c, perfil: null }))
+    const perfiles = new Map((await api.get<PerfilAlumno[]>('/enlace/alumnos')).map((p) => [p.id_persona, p]))
+    return cuentas.map((c): Fila => ({ ...c, perfil: perfiles.get(c.id_persona) ?? null }))
+  }, [rol])
+  const progs = useCarga(() => api.get<ProgramaOpt[]>('/auth/programas'))
   const emps = useCarga(() => api.get<{ id_empresa: number; razon_social: string }[]>('/enlace/empresas'))
+  const empresa = (id: number | null) => emps.datos?.find((e) => e.id_empresa === id)?.razon_social ?? '—'
   const [f, setF] = useState<Record<string, string> | null>(null)
   const [pw, setPw] = useState<{ id: number; v: string } | null>(null)
+  const [perfilDe, setPerfilDe] = useState<{ id_persona: number; nombre: string; id_programa: string; cuatrimestre_actual: string } | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
+  // Un alumno se da de alta en dos pasos: la cuenta en personal y el perfil académico en academy.
   const crear = async () => {
-    try { await api.post('/enlace/usuarios', { ...f, rol }); setF(null); recargar() } catch (e) { setErr(mensajeError(e)) }
+    let creada: { id_persona: number } | null = null
+    try {
+      creada = await api.post<{ id_cat_user: number; id_persona: number }>('/enlace/usuarios', { ...f, rol })
+      if (rol === 'ALUMNO') await api.post('/enlace/alumnos', { id_persona: creada.id_persona, id_programa: Number(f?.id_programa), cuatrimestre_actual: Number(f?.cuatrimestre_actual) })
+      setF(null)
+    } catch (e) {
+      setErr(creada ? `La cuenta se creó, pero no su perfil académico: ${mensajeError(e)}. Complétalo desde la lista.` : mensajeError(e))
+    }
+    recargar()
+  }
+  const guardarPerfil = async () => {
+    if (!perfilDe) return
+    try {
+      await api.post('/enlace/alumnos', { id_persona: perfilDe.id_persona, id_programa: Number(perfilDe.id_programa), cuatrimestre_actual: Number(perfilDe.cuatrimestre_actual) })
+      setPerfilDe(null); recargar()
+    } catch (e) { setErr(mensajeError(e)) }
   }
   const alternar = async (u: Fila) => { await api.put(`/enlace/usuarios/${u.id_cat_user}`, { activo: !u.activo }); recargar() }
   const resetear = async () => {
@@ -39,11 +66,16 @@ export function EnlacePersonasPage() {
       <Card>{cargando ? <Cargando /> : (
         <Table rows={datos ?? []} rowKey={(u) => String(u.id_cat_user)} columns={[
           { header: 'Nombre', render: (u) => u.nombre_completo }, { header: 'Usuario (correo)', render: (u) => u.usuario },
-          ...(rol === 'ALUMNO' ? [{ header: 'Matrícula', render: (u: Fila) => u.matricula }, { header: 'Programa', render: (u: Fila) => u.nombre_carrera }, { header: 'Cuatri.', render: (u: Fila) => `${u.cuatrimestre_actual}º` }, { header: 'Asignado', render: (u: Fila) => (u.asignado ? 'Sí' : 'No') }] : []),
-          ...(rol === 'MENTOR_UE' ? [{ header: 'Unidad económica', render: (u: Fila) => u.empresa }] : []),
+          ...(rol === 'ALUMNO' ? [
+            { header: 'Matrícula', render: (u: Fila) => u.perfil?.matricula ?? u.id_externo ?? '—' },
+            { header: 'Programa', render: (u: Fila) => (u.perfil ? u.perfil.nombre_carrera : <Badge tone="amber">Sin perfil académico</Badge>) },
+            { header: 'Cuatri.', render: (u: Fila) => (u.perfil?.cuatrimestre_actual ? `${u.perfil.cuatrimestre_actual}º` : '—') },
+            { header: 'Asignado', render: (u: Fila) => (u.perfil ? (u.perfil.asignado ? 'Sí' : 'No') : '—') },
+          ] : []),
+          ...(rol === 'MENTOR_UE' ? [{ header: 'Unidad económica', render: (u: Fila) => empresa(u.id_empresa) }] : []),
           ...(rol === 'MENTOR_ACADEMICO' ? [{ header: 'Clave', render: (u: Fila) => u.id_externo }] : []),
           { header: 'Estatus', render: (u) => <Badge tone={u.activo ? 'green' : 'red'}>{u.activo ? 'ACTIVA' : 'INACTIVA'}</Badge> },
-          { header: '', render: (u) => <span className="flex gap-3 text-sm"><button type="button" className="text-brand-600 hover:underline" onClick={() => alternar(u)}>{u.activo ? 'Desactivar' : 'Activar'}</button><button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setPw({ id: u.id_cat_user, v: '' }) }}>Restablecer contraseña</button></span> },
+          { header: '', render: (u) => <span className="flex gap-3 text-sm"><button type="button" className="text-brand-600 hover:underline" onClick={() => alternar(u)}>{u.activo ? 'Desactivar' : 'Activar'}</button><button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setPw({ id: u.id_cat_user, v: '' }) }}>Restablecer contraseña</button>{rol === 'ALUMNO' && !u.perfil && <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setPerfilDe({ id_persona: u.id_persona, nombre: u.nombre_completo, id_programa: '', cuatrimestre_actual: '' }) }}>Completar perfil</button>}</span> },
         ]} />)}</Card>
 
       <Modal open={!!f} title={`Nueva cuenta — ${ROLES.find((r) => r[0] === rol)?.[1]}`} onClose={() => setF(null)} footer={<><Button variant="ghost" onClick={() => setF(null)}>Cancelar</Button><Button onClick={crear}>Crear cuenta</Button></>}>
@@ -62,7 +94,7 @@ export function EnlacePersonasPage() {
           </div>
           {rol === 'ALUMNO' && (
             <div className="grid grid-cols-2 gap-3">
-              <Campo label="Programa educativo"><select className={inputCls} value={f?.id_programa ?? ''} onChange={set('id_programa')}><option value="">Selecciona…</option>{progs.datos?.map((p) => <option key={p.id} value={p.id}>{p.nombre_carrera} (v{p.version})</option>)}</select></Campo>
+              <Campo label="Programa educativo"><select className={inputCls} value={f?.id_programa ?? ''} onChange={set('id_programa')}><option value="">Selecciona…</option>{progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}</select></Campo>
               <Campo label="Cuatrimestre actual"><input className={inputCls} type="number" value={f?.cuatrimestre_actual ?? ''} onChange={set('cuatrimestre_actual')} /></Campo>
             </div>
           )}
@@ -71,6 +103,14 @@ export function EnlacePersonasPage() {
           <Campo label="Contraseña inicial" ayuda="Mínimo 8 caracteres. La persona podrá cambiarla desde su perfil."><input className={inputCls} type="password" value={f?.password ?? ''} onChange={set('password')} autoComplete="new-password" /></Campo>
           {err && <Alerta>{err}</Alerta>}
         </div>
+      </Modal>
+      <Modal open={!!perfilDe} title={`Perfil académico — ${perfilDe?.nombre ?? ''}`} onClose={() => setPerfilDe(null)} footer={<><Button variant="ghost" onClick={() => setPerfilDe(null)}>Cancelar</Button><Button disabled={!perfilDe?.id_programa || !perfilDe?.cuatrimestre_actual} onClick={guardarPerfil}>Guardar</Button></>}>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo label="Programa educativo"><select className={inputCls} value={perfilDe?.id_programa ?? ''} onChange={(e) => perfilDe && setPerfilDe({ ...perfilDe, id_programa: e.target.value })}><option value="">Selecciona…</option>{progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}</select></Campo>
+          <Campo label="Cuatrimestre actual"><input className={inputCls} type="number" min={1} max={11} value={perfilDe?.cuatrimestre_actual ?? ''} onChange={(e) => perfilDe && setPerfilDe({ ...perfilDe, cuatrimestre_actual: e.target.value })} /></Campo>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">La matrícula se toma de la cuenta.</p>
+        {err && <Alerta>{err}</Alerta>}
       </Modal>
       <Modal open={!!pw} title="Restablecer contraseña" onClose={() => setPw(null)} footer={<><Button variant="ghost" onClick={() => setPw(null)}>Cancelar</Button><Button disabled={(pw?.v.length ?? 0) < 8} onClick={resetear}>Guardar</Button></>}>
         <Campo label="Nueva contraseña (mínimo 8 caracteres)"><input className={inputCls} type="password" value={pw?.v ?? ''} onChange={(e) => pw && setPw({ ...pw, v: e.target.value })} autoComplete="new-password" /></Campo>
