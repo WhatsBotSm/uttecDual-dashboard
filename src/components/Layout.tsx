@@ -15,7 +15,7 @@ const navPorRol: Record<Rol, NavItem[]> = {
   ALUMNO: [
     { to: '/alumno', label: 'Panel principal', modulo: 'dashboard', end: true },
     { to: '/alumno/catalogo', label: 'Unidades económicas', modulo: 'catalogo' },
-    { to: '/alumno/estadia', label: 'Mi estadía', modulo: 'estadia' },
+    { to: '/alumno/estadia', label: 'Mi estancia', modulo: 'estadia' },
     { to: '/alumno/formatos', label: 'Mis formatos', modulo: 'formatos' },
     { to: '/perfil', label: 'Mi perfil', modulo: 'perfil' },
   ],

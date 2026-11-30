@@ -122,10 +122,10 @@ export function AlumnoEstadiaPage() {
   const det = useCarga(async () => (id ? api.get<DetalleAsignacion>(`/asignaciones/${id}`) : null), [id])
   if (dash.cargando || det.cargando) return <Cargando />
   const d = det.datos
-  if (!d) return <div className="space-y-4"><Titulo>Mi estadía</Titulo><Alerta tipo="info">Aún no tienes una asignación. Consulta el catálogo de unidades económicas y envía tu solicitud.</Alerta></div>
+  if (!d) return <div className="space-y-4"><Titulo>Mi estancia</Titulo><Alerta tipo="info">Aún no tienes una asignación. Consulta el catálogo de unidades económicas y envía tu solicitud.</Alerta></div>
   return (
     <div className="space-y-6">
-      <Titulo sub={`${d.programa} · escala de evaluación versión ${d.version}`}>Mi estadía — {d.empresa}</Titulo>
+      <Titulo sub={`${d.programa} · escala de evaluación versión ${d.version}`}>Mi estancia — {d.empresa}</Titulo>
       <div className="grid gap-4 sm:grid-cols-2">
         <Card title="Proyecto y horario">
           <p className="font-medium">{d.proyecto ?? 'Sin proyecto'}</p>
