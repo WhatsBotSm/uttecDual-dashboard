@@ -5,8 +5,9 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Table } from '../../components/Table'
 import { Alerta, Cargando, Titulo, fechaCorta, useCarga } from '../../components/ui'
-import { api, mensajeError } from '../../lib/api'
-import type { AsignacionResumen, DetalleAsignacion, FormatoItem } from '../../lib/types'
+import { CompletarPerfilAlumno } from '../../components/PerfilAcademico'
+import { api, ApiError, mensajeError } from '../../lib/api'
+import type { AsignacionResumen, DetalleAsignacion, FormatoItem, PerfilAlumno } from '../../lib/types'
 
 interface Dash {
   asignacion: AsignacionResumen | null
@@ -19,7 +20,20 @@ interface Dash {
 
 const etiquetaFormato = (f: FormatoItem) => `${f.codigo.replace('FOR-GSE-SAC-01-', 'Formato ')}${f.parcial ? ` · Parcial ${f.parcial}` : ''}`
 
+// Sin perfil académico (404) se pide completarlo antes de mostrar el panel.
 export function AlumnoDashboardPage() {
+  const perfil = useCarga(() =>
+    api.get<PerfilAlumno>('/alumno/perfil').catch((e) => {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }))
+  if (perfil.cargando) return <Cargando />
+  if (perfil.error) return <Alerta>{perfil.error}</Alerta>
+  if (!perfil.datos) return <div className="space-y-6"><Titulo>Panel principal</Titulo><CompletarPerfilAlumno onListo={perfil.recargar} /></div>
+  return <PanelAlumno />
+}
+
+function PanelAlumno() {
   const { datos: d, error, cargando } = useCarga(() => api.get<Dash>('/alumno/dashboard'))
   if (cargando) return <Cargando />
   if (error || !d) return <Alerta>{error}</Alerta>

@@ -5,7 +5,8 @@ import { Card } from '../components/Card'
 import { Alerta, Campo, inputCls } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError, mensajeError } from '../lib/api'
-import type { Rol } from '../lib/types'
+import { etiquetaPrograma } from '../components/PerfilAcademico'
+import type { ProgramaOpt, Rol } from '../lib/types'
 
 export const inicioPorRol: Record<Rol, string> = {
   ALUMNO: '/alumno',
@@ -73,8 +74,6 @@ export function LoginPage() {
   )
 }
 
-interface ProgramaOpt { id: number; nombre_carrera: string; version: string; duracion: number }
-
 export function RegistroPage() {
   const { usuario, registrar } = useAuth()
   const navigate = useNavigate()
@@ -124,7 +123,7 @@ export function RegistroPage() {
         <Campo label="Carrera (programa educativo)">
           <select className={inputCls} required value={f.id_programa} onChange={set('id_programa')}>
             <option value="">Selecciona…</option>
-            {programas.map((p) => <option key={p.id} value={p.id}>{p.nombre_carrera} (versión {p.version})</option>)}
+            {programas.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}
           </select>
         </Campo>
         <Campo label="Cuatrimestre actual"><input className={inputCls} type="number" min={1} max={11} required value={f.cuatrimestre_actual} onChange={set('cuatrimestre_actual')} /></Campo>

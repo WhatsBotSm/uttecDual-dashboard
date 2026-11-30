@@ -19,6 +19,23 @@ export interface Usuario {
   id_personal_dual: number | null
 }
 
+// Perfil académico del alumno (api-svc-academy: GET /alumno/perfil y GET /enlace/alumnos)
+export interface PerfilAlumno {
+  id_alumno: number
+  id_persona: number
+  matricula: string
+  cuatrimestre_inicial: number | null
+  cuatrimestre_actual: number | null
+  estatus: string | null
+  id_cat_programa_educativo: number
+  nombre_carrera: string
+  version: string | null
+  division: string | null
+  asignado: boolean
+}
+
+export interface ProgramaOpt { id: number; nombre_carrera: string; version: string | null; duracion: string | null }
+
 export interface PersonaVista {
   nombre_completo: string
   correo: string

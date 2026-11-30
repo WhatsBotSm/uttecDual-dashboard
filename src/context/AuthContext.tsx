@@ -49,7 +49,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     cargando,
     refrescar,
     entrar: async (u, p) => aplicar(await api.post<LoginResp>('/auth/login', { usuario: u, password: p })),
-    registrar: async (datos) => aplicar(await api.post<LoginResp>('/auth/registro', datos)),
+    // La cuenta se crea en personal y el perfil académico en academy. Si el segundo paso falla, la cuenta ya
+    // existe: el panel del alumno pide completar el perfil (no se reintenta el registro).
+    registrar: async (datos) => {
+      const r = await api.post<LoginResp>('/auth/registro', datos)
+      setToken(r.token)
+      await api.post('/alumno/perfil', { id_programa: datos.id_programa, cuatrimestre_actual: datos.cuatrimestre_actual }).catch(() => undefined)
+      setUsuario(r.usuario)
+    },
     salir: () => {
       setToken(null)
       setUsuario(null)
