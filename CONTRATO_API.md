@@ -8,8 +8,13 @@ Autenticación: `Authorization: Bearer <JWT>` (el token se guarda en `localStora
 Si la API responde 401 (fuera de `/auth/login`), el front cierra la sesión.
 Errores: `{ "error": "mensaje" }` con el código HTTP correspondiente.
 
+## Qué servicio atiende cada ruta (proxy de `vite.config.ts`)
+- **api-svc-personal** (`VITE_API_PERSONAL`, por defecto `http://localhost:4001`): `/auth/*` excepto `/auth/programas`, `/enlace/usuarios`, `/enlace/mentores`.
+- **Resto** (`VITE_API_PROXY_TARGET`, por defecto `http://localhost:4000`): todo lo demás, hasta que exista api-svc-academy.
+
 ## Auth (`/api/auth`)
-- POST `/auth/login` · POST `/auth/registro` · GET/PUT `/auth/me` · PUT `/auth/me/password` · GET `/auth/programas`
+- POST `/auth/login` · POST `/auth/registro` · GET/PUT `/auth/me` · PUT `/auth/me/password` · POST `/auth/refresh` · GET `/auth/programas`
+- El front renueva el token con `/auth/refresh` cuando pasó la mitad de su vigencia (ver `src/lib/api.ts`).
 
 ## Alumno (`/api/alumno`)
 - GET `/alumno/dashboard` · GET `/alumno/catalogo`

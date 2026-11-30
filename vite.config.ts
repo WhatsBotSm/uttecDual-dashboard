@@ -5,20 +5,22 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  // A dónde reenvía el front las llamadas /api en desarrollo (por defecto el backend local).
-  const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:4000'
+  // En desarrollo Vite reparte las llamadas /api entre los servicios (en producción lo hará el gateway).
+  // api-svc-personal: sesión, perfil propio, cuentas y mentores.
+  const personalTarget = env.VITE_API_PERSONAL || 'http://localhost:4001'
+  // Todo lo demás (academy; mientras no exista, lo que corra en ese puerto).
+  const restoTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:4000'
   return {
     plugins: [react(), tailwindcss()],
     server: {
       host: true,
       port: 5173,
+      // Los prefijos específicos van ANTES que '/api'. Las claves que empiezan con ^ son expresiones regulares.
       proxy: {
-        '/api': apiTarget,
-        // Cuando existan las 3 APIs separadas, se puede enrutar por prefijo, por ejemplo:
-        // '/api/personas':  'http://localhost:4101',
-        // '/api/academico': 'http://localhost:4102',
-        // '/api/formatos':  'http://localhost:4103',
-        // (declara los prefijos más específicos ANTES que '/api')
+        // /auth/programas es un catálogo de academy, no de personal
+        '^/api/auth/(?!programas)': personalTarget,
+        '^/api/enlace/(usuarios|mentores)(/|\\?|$)': personalTarget,
+        '/api': restoTarget,
       },
     },
   }
