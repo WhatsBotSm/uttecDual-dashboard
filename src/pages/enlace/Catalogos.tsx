@@ -43,7 +43,7 @@ export function EnlaceProgramasPage() {
       <Titulo sub="La versión del programa (2020 o 2024) define la escala de evaluación que usa el Mentor de la UE." acciones={<Button onClick={() => { setErr(null); setP({ version: '2024', duracion: 6 }) }}>+ Nuevo programa</Button>}>Programas educativos y asignaturas</Titulo>
       <Card title="Programas educativos">
         <Table rows={progs.datos ?? []} rowKey={(x) => String(x.id_cat_programa_educativo)} columns={[
-          { header: 'Carrera', render: (x) => x.nombre_carrera }, { header: 'División', render: (x) => x.division }, { header: 'Duración', render: (x) => `${x.duracion} cuatrimestres` },
+          { header: 'Carrera', render: (x) => x.nombre_carrera }, { header: 'División', render: (x) => x.division }, { header: 'Duración', render: (x) => (x.duracion ? `${x.duracion} cuatrimestres` : '—') },
           { header: 'Versión', render: (x) => <Badge tone={x.version === '2024' ? 'purple' : 'blue'}>{`v${x.version}`}</Badge> }, { header: 'Estatus', render: (x) => <Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVO' : 'INACTIVO'}</Badge> },
           { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setP(x) }}>Editar</button> },
         ]} />
@@ -97,7 +97,7 @@ export function EnlaceCompetenciasPage() {
   }
   return (
     <div className="space-y-6">
-      <Titulo sub="Catálogo institucional central: define los criterios que usan todas las unidades económicas. Una competencia abarca de 1 a 2 asignaturas." acciones={<Button disabled={!sel} onClick={() => { setErr(null); setC({ no_competencia: '', descripcion_competencia: '', ids: [] }) }}>+ Agregar competencia</Button>}>Competencias</Titulo>
+      <Titulo sub="Catálogo institucional central: define los criterios que usan todas las unidades económicas. Una competencia abarca una o más asignaturas; la calificación se asigna a cada asignatura." acciones={<Button disabled={!sel} onClick={() => { setErr(null); setC({ no_competencia: '', descripcion_competencia: '', ids: [] }) }}>+ Agregar competencia</Button>}>Competencias</Titulo>
       <SelectorPrograma programas={progs.datos ?? []} valor={sel} onChange={setSel} />
       <div className="grid gap-4 sm:grid-cols-2">
         {comps.datos?.map((x) => (
@@ -115,11 +115,11 @@ export function EnlaceCompetenciasPage() {
           <div className="space-y-3">
             <Campo label="Número de competencia" ayuda="Si lo dejas vacío se asigna el siguiente consecutivo."><input className={inputCls} type="number" value={c.no_competencia} onChange={(e) => setC({ ...c, no_competencia: e.target.value ? Number(e.target.value) : '' })} /></Campo>
             <Campo label="Descripción de la competencia"><textarea className={inputCls} rows={3} value={c.descripcion_competencia} onChange={(e) => setC({ ...c, descripcion_competencia: e.target.value })} /></Campo>
-            <Campo label="Asignaturas (1 o 2)">
+            <Campo label="Asignaturas (una o más)">
               <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-slate-200 p-2">
                 {asigs.datos?.map((m) => {
                   const marcada = c.ids.includes(m.id_asignatura)
-                  return <label key={m.id_asignatura} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={marcada} disabled={!marcada && c.ids.length >= 2} onChange={() => setC({ ...c, ids: marcada ? c.ids.filter((i) => i !== m.id_asignatura) : [...c.ids, m.id_asignatura] })} />{m.clave} — {m.nombre}</label>
+                  return <label key={m.id_asignatura} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={marcada} onChange={() => setC({ ...c, ids: marcada ? c.ids.filter((i) => i !== m.id_asignatura) : [...c.ids, m.id_asignatura] })} />{m.clave} — {m.nombre}</label>
                 })}
               </div>
             </Campo>
