@@ -8,7 +8,12 @@ import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../../compo
 import { api, mensajeError } from '../../lib/api'
 
 interface Programa { id_cat_programa_educativo: number; division: string; nombre_carrera: string; duracion: number; version: '2020' | '2024'; activo: boolean }
-interface Asig { id_asignatura: number; nombre: string; clave: string; descripcion: string | null; horas_totales: number | null; ubicacion: string | null; optativa: boolean; id_cat_programa_educativo: number }
+// Quién evalúa la asignatura (Anexo C de la propuesta técnica): Institución Educativa o Unidad Económica
+type Ambito = 'IE' | 'UE'
+const AMBITOS: Record<Ambito, string> = { IE: 'Institución Educativa', UE: 'Unidad Económica' }
+const BadgeAmbito = ({ v }: { v: Ambito | null | undefined }) =>
+  v ? <Badge tone={v === 'UE' ? 'blue' : 'purple'}>{v}</Badge> : <Badge tone="amber">Sin clasificar</Badge>
+interface Asig { id_asignatura: number; nombre: string; clave: string; descripcion: string | null; horas_totales: number | null; ubicacion: string | null; optativa: boolean; ambito_evaluacion: Ambito | null; id_cat_programa_educativo: number }
 
 function SelectorPrograma({ programas, valor, onChange }: { programas: Programa[]; valor: string; onChange: (v: string) => void }) {
   return (
@@ -51,7 +56,7 @@ export function EnlaceProgramasPage() {
       <Card title="Asignaturas" actions={<div className="flex items-center gap-2"><SelectorPrograma programas={progs.datos ?? []} valor={sel} onChange={setSel} /><Button variant="secondary" onClick={() => { setErr(null); setA({}) }}>+ Nueva asignatura</Button></div>}>
         <Table rows={asigs.datos ?? []} rowKey={(x) => String(x.id_asignatura)} emptyMessage="Este programa aún no tiene asignaturas." columns={[
           { header: 'Clave', render: (x) => x.clave }, { header: 'Asignatura', render: (x) => x.nombre }, { header: 'Cuatrimestre', render: (x) => x.ubicacion ?? '—' }, { header: 'Horas', render: (x) => x.horas_totales ?? '—' },
-          { header: 'Optativa', render: (x) => (x.optativa ? 'Sí' : 'No') }, { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setA(x) }}>Editar</button> },
+          { header: 'Evalúa', render: (x) => <BadgeAmbito v={x.ambito_evaluacion} /> }, { header: 'Optativa', render: (x) => (x.optativa ? 'Sí' : 'No') }, { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setA(x) }}>Editar</button> },
         ]} />
       </Card>
       <Modal open={!!p} title={p?.id_cat_programa_educativo ? 'Editar programa' : 'Nuevo programa'} onClose={() => setP(null)} footer={<><Button variant="ghost" onClick={() => setP(null)}>Cancelar</Button><Button onClick={guardarP} disabled={!p?.nombre_carrera || !p?.division}>Guardar</Button></>}>
@@ -66,11 +71,17 @@ export function EnlaceProgramasPage() {
           {err && <Alerta>{err}</Alerta>}
         </div>
       </Modal>
-      <Modal open={!!a} title={a?.id_asignatura ? 'Editar asignatura' : 'Nueva asignatura'} onClose={() => setA(null)} footer={<><Button variant="ghost" onClick={() => setA(null)}>Cancelar</Button><Button onClick={guardarA} disabled={!a?.nombre || !a?.clave}>Guardar</Button></>}>
+      <Modal open={!!a} title={a?.id_asignatura ? 'Editar asignatura' : 'Nueva asignatura'} onClose={() => setA(null)} footer={<><Button variant="ghost" onClick={() => setA(null)}>Cancelar</Button><Button onClick={guardarA} disabled={!a?.nombre || !a?.clave || !a?.ambito_evaluacion}>Guardar</Button></>}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3"><Campo label="Clave"><input className={inputCls} value={a?.clave ?? ''} onChange={(e) => setA({ ...a, clave: e.target.value })} /></Campo><Campo label="Cuatrimestre (ubicación)"><input className={inputCls} value={a?.ubicacion ?? ''} onChange={(e) => setA({ ...a, ubicacion: e.target.value })} /></Campo></div>
           <Campo label="Nombre"><input className={inputCls} value={a?.nombre ?? ''} onChange={(e) => setA({ ...a, nombre: e.target.value })} /></Campo>
           <Campo label="Descripción"><textarea className={inputCls} rows={2} value={a?.descripcion ?? ''} onChange={(e) => setA({ ...a, descripcion: e.target.value })} /></Campo>
+          <Campo label="¿Quién la evalúa?" ayuda="El Mentor de la UE solo califica las asignaturas UE (Anexo C de la propuesta técnica).">
+            <select className={inputCls} value={a?.ambito_evaluacion ?? ''} onChange={(e) => setA({ ...a, ambito_evaluacion: (e.target.value || null) as Ambito | null })}>
+              <option value="">Selecciona…</option>
+              {(Object.keys(AMBITOS) as Ambito[]).map((k) => <option key={k} value={k}>{k} — {AMBITOS[k]}</option>)}
+            </select>
+          </Campo>
           <div className="grid grid-cols-2 gap-3"><Campo label="Horas totales"><input className={inputCls} type="number" value={a?.horas_totales ?? ''} onChange={(e) => setA({ ...a, horas_totales: Number(e.target.value) })} /></Campo><label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" checked={a?.optativa ?? false} onChange={(e) => setA({ ...a, optativa: e.target.checked })} />Optativa</label></div>
           {err && <Alerta>{err}</Alerta>}
         </div>
@@ -80,7 +91,7 @@ export function EnlaceProgramasPage() {
 }
 
 // ---------------- Competencias ----------------
-interface Comp { id_cat_competencia: number; no_competencia: number; descripcion_competencia: string; id_cat_programa_educativo: number; asignaturas: { id_asignatura: number; clave: string; nombre: string }[]; actividades_registradas: number }
+interface Comp { id_cat_competencia: number; no_competencia: number; descripcion_competencia: string; id_cat_programa_educativo: number; asignaturas: { id_asignatura: number; clave: string; nombre: string; ambito_evaluacion: Ambito | null }[]; actividades_registradas: number }
 export function EnlaceCompetenciasPage() {
   const { progs, sel, setSel } = useProgramas()
   const comps = useCarga(() => (sel ? api.get<Comp[]>(`/enlace/competencias?programa=${sel}`) : Promise.resolve([])), [sel])
@@ -104,7 +115,7 @@ export function EnlaceCompetenciasPage() {
           <Card key={x.id_cat_competencia} title={`Competencia ${x.no_competencia}`} actions={<span className="flex gap-3 text-sm"><button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setC({ id: x.id_cat_competencia, no_competencia: x.no_competencia, descripcion_competencia: x.descripcion_competencia, ids: x.asignaturas.map((s) => s.id_asignatura) }) }}>Ver detalles</button>
             <button type="button" className="text-red-600 hover:underline" onClick={async () => { try { await api.del(`/enlace/competencias/${x.id_cat_competencia}`); comps.recargar() } catch (e) { setErr(mensajeError(e)) } }}>Eliminar</button></span>}>
             <p className="text-sm text-slate-700">{x.descripcion_competencia}</p>
-            <p className="mt-2 flex flex-wrap gap-1">{x.asignaturas.map((s) => <Badge key={s.id_asignatura} tone="slate">{s.clave}</Badge>)}</p>
+            <p className="mt-2 flex flex-wrap gap-1">{x.asignaturas.map((s) => <Badge key={s.id_asignatura} tone="slate">{`${s.clave} · ${s.ambito_evaluacion ?? '¿IE/UE?'}`}</Badge>)}</p>
             {x.actividades_registradas > 0 && <p className="mt-1 text-xs text-slate-500">{x.actividades_registradas} actividad(es) de alumnos la utilizan.</p>}
           </Card>
         ))}

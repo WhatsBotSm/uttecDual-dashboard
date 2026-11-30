@@ -98,7 +98,7 @@ export function EnlaceSolicitudesPage() {
 interface SinAsignar { id_alumno: number; matricula: string; cuatrimestre_actual: number; id_cat_programa_educativo: number; nombre_carrera: string; version: string; empresa_solicitada: number | null; alumno: { nombre_completo: string } | null }
 interface EmpresaLite { id_empresa: number; razon_social: string; cupo_actual: number; activo: boolean; iniciativas: { id_iniciativa_empresa: number; nombre_proyecto: string }[] }
 interface MentorLite { id_personal_dual: number; tipo: string; id_empresa: number | null; nombre_completo: string }
-interface AsigLite { id_asignatura: number; clave: string; nombre: string; ubicacion: string | null }
+interface AsigLite { id_asignatura: number; clave: string; nombre: string; ubicacion: string | null; ambito_evaluacion: 'IE' | 'UE' | null }
 
 export function EnlaceAsignacionesPage() {
   const asigs = useCarga(() => api.get<AsignacionResumen[]>('/enlace/asignaciones'))
@@ -179,7 +179,7 @@ export function EnlaceAsignacionesPage() {
           <Campo label="Materias de la estancia" ayuda="Se preseleccionan las del cuatrimestre del alumno.">
             <div className="max-h-32 space-y-1 overflow-y-auto rounded-md border border-slate-200 p-2">
               {materias.map((m) => (
-                <label key={m.id_asignatura} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.ids.includes(m.id_asignatura)} onChange={() => setF({ ...f, ids: f.ids.includes(m.id_asignatura) ? f.ids.filter((x) => x !== m.id_asignatura) : [...f.ids, m.id_asignatura] })} />{m.clave} — {m.nombre} <span className="text-xs text-slate-400">({m.ubicacion}º)</span></label>
+                <label key={m.id_asignatura} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.ids.includes(m.id_asignatura)} onChange={() => setF({ ...f, ids: f.ids.includes(m.id_asignatura) ? f.ids.filter((x) => x !== m.id_asignatura) : [...f.ids, m.id_asignatura] })} />{m.clave} — {m.nombre} <span className="text-xs text-slate-400">({m.ubicacion}º · {m.ambito_evaluacion ?? 'sin clasificar'})</span></label>
               ))}
             </div>
           </Campo>
