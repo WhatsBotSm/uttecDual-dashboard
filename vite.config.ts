@@ -8,8 +8,8 @@ export default defineConfig(({ mode }) => {
   // En desarrollo Vite reparte las llamadas /api entre los servicios (en producción lo hará el gateway).
   // api-svc-personal: sesión, perfil propio, cuentas y mentores.
   const personalTarget = env.VITE_API_PERSONAL || 'http://localhost:4001'
-  // Todo lo demás (academy; mientras no exista, lo que corra en ese puerto).
-  const restoTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:4000'
+  // Todo lo demás: api-svc-academy (programas, perfil del alumno, empresas, asignaciones, formatos…).
+  const restoTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:4002'
   return {
     plugins: [react(), tailwindcss()],
     server: {

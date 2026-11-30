@@ -10,13 +10,22 @@ Errores: `{ "error": "mensaje" }` con el código HTTP correspondiente.
 
 ## Qué servicio atiende cada ruta (proxy de `vite.config.ts`)
 - **api-svc-personal** (`VITE_API_PERSONAL`, por defecto `http://localhost:4001`): `/auth/*` excepto `/auth/programas`, `/enlace/usuarios`, `/enlace/mentores`.
-- **Resto** (`VITE_API_PROXY_TARGET`, por defecto `http://localhost:4000`): todo lo demás, hasta que exista api-svc-academy.
+- **api-svc-academy** (`VITE_API_PROXY_TARGET`, por defecto `http://localhost:4002`): todo lo demás, incluido `/auth/programas`.
+  Las rutas que academy todavía no migra responden 404.
+
+## Alta de alumnos (dos servicios)
+La cuenta vive en personal y el perfil académico en academy:
+- **Registro propio**: POST `/auth/registro` y, con el token recibido, POST `/alumno/perfil`. Si el segundo paso falla, el
+  panel del alumno muestra el formulario *Completa tu perfil académico*.
+- **Alta por el Enlace**: POST `/enlace/usuarios` (devuelve `id_persona`) y POST `/enlace/alumnos`. Si falla el segundo paso,
+  la fila sale *Sin perfil académico* con la acción *Completar perfil*.
 
 ## Auth (`/api/auth`)
 - POST `/auth/login` · POST `/auth/registro` · GET/PUT `/auth/me` · PUT `/auth/me/password` · POST `/auth/refresh` · GET `/auth/programas`
 - El front renueva el token con `/auth/refresh` cuando pasó la mitad de su vigencia (ver `src/lib/api.ts`).
 
 ## Alumno (`/api/alumno`)
+- GET/POST `/alumno/perfil` (perfil académico: `{ id_programa, cuatrimestre_actual }`; 404 si aún no existe)
 - GET `/alumno/dashboard` · GET `/alumno/catalogo`
 - GET/POST `/alumno/solicitudes` · DELETE `/alumno/solicitudes/:id`
 
@@ -27,7 +36,8 @@ Errores: `{ "error": "mensaje" }` con el código HTTP correspondiente.
 - Asignaturas: GET/POST `/enlace/asignaturas?programa=` · PUT `/enlace/asignaturas/:id`
 - Competencias: GET/POST `/enlace/competencias?programa=` · PUT/DELETE `/enlace/competencias/:id`
 - Planeación: GET/POST `/enlace/planeacion?asignatura=` · PUT/DELETE `/enlace/planeacion/:id`
-- Usuarios: GET `/enlace/usuarios?rol=` · POST `/enlace/usuarios` · PUT `/enlace/usuarios/:id`
+- Usuarios: GET `/enlace/usuarios?rol=` · POST `/enlace/usuarios` · PUT `/enlace/usuarios/:id` (personal: cuenta y datos personales)
+- Alumnos: GET/POST `/enlace/alumnos` (academy: perfil académico; se cruza con `/enlace/usuarios` por `id_persona`)
 - GET `/enlace/mentores`
 - Solicitudes: GET `/enlace/solicitudes?estatus=` · PUT `/enlace/solicitudes/:id`
 - GET `/enlace/alumnos-sin-asignar`
