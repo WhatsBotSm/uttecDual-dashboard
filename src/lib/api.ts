@@ -74,6 +74,35 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T
 }
 
+// Descarga un archivo (p. ej. el PDF o Word de un formato desde api-svc-docs) con la sesión del usuario.
+// No basta un <a href>: el servicio exige el encabezado Authorization.
+export async function descargar(path: string, nombrePorOmision: string) {
+  await renovarSiHaceFalta(path)
+  const token = getToken()
+  const res = await fetch(API_BASE + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (!res.ok) {
+    let msg = `Error ${res.status}`
+    try { msg = ((await res.json()) as { error?: string }).error ?? msg } catch { /* sin cuerpo JSON */ }
+    if (res.status === 401) {
+      setToken(null)
+      window.dispatchEvent(new Event('uttecdual:sesion-expirada'))
+    }
+    throw new ApiError(res.status, msg)
+  }
+  const disp = res.headers.get('Content-Disposition') ?? ''
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disp)?.[1]
+  const ascii = /filename="([^"]+)"/i.exec(disp)?.[1]
+  const nombre = utf8 ? decodeURIComponent(utf8) : ascii ?? nombrePorOmision
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nombre
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export const api = {
   get: <T>(p: string) => request<T>('GET', p),
   post: <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {}),

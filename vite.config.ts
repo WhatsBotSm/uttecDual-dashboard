@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   const personalTarget = env.VITE_API_PERSONAL || 'http://localhost:4001'
   // Todo lo demás: api-svc-academy (programas, perfil del alumno, empresas, asignaciones, formatos…).
   const restoTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:4002'
+  // api-svc-docs: documentos PDF y Word de los formatos
+  const docsTarget = env.VITE_API_DOCS || 'http://localhost:4003'
   return {
     plugins: [react(), tailwindcss()],
     server: {
@@ -20,6 +22,7 @@ export default defineConfig(({ mode }) => {
         // /auth/programas es un catálogo de academy, no de personal
         '^/api/auth/(?!programas)': personalTarget,
         '^/api/enlace/(usuarios|mentores)(/|\\?|$)': personalTarget,
+        '^/api/formatos/\\d+/documento': docsTarget,
         '/api': restoTarget,
       },
     },

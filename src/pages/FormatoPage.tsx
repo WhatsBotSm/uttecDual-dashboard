@@ -7,7 +7,7 @@ import { FormatoImprimible } from '../components/FormatoImprimible'
 import { Modal } from '../components/Modal'
 import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import { api, mensajeError } from '../lib/api'
+import { api, descargar, mensajeError } from '../lib/api'
 import type { Actividad, Imprimible, Puesto } from '../lib/types'
 
 type Contenido = Record<string, unknown>
@@ -209,6 +209,7 @@ export function FormatoPage() {
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [obs, setObs] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [descargando, setDescargando] = useState<'pdf' | 'docx' | null>(null)
 
   useEffect(() => { if (d) setC(d.formato.contenido) }, [d])
   if (cargando && !d) return <Cargando />
@@ -229,7 +230,20 @@ export function FormatoPage() {
       <div className="no-print"><button type="button" onClick={() => navigate(-1)} className="text-sm text-brand-600 hover:underline">← Volver</button></div>
       <Titulo
         sub={`${f.codigo}${f.parcial ? ` · Parcial ${f.parcial}` : ''} · ${d.asignacion.alumno?.nombre_completo ?? ''}`}
-        acciones={<Link to={`/formato/${f.id_rel}/imprimir`} target="_blank" className="text-sm font-medium text-brand-600 hover:underline">Imprimir / guardar PDF</Link>}
+        acciones={
+          <span className="no-print flex flex-wrap items-center gap-3">
+            {(['pdf', 'docx'] as const).map((t) => (
+              <Button key={t} variant="secondary" disabled={descargando !== null}
+                onClick={async () => {
+                  setDescargando(t); setMsg(null)
+                  try { await descargar(`/formatos/${f.id_rel}/documento?tipo=${t}`, `${f.codigo}.${t}`) } catch (e) { setMsg({ tipo: 'error', texto: mensajeError(e) }) } finally { setDescargando(null) }
+                }}>
+                {descargando === t ? 'Generando…' : t === 'pdf' ? 'Descargar PDF' : 'Descargar Word'}
+              </Button>
+            ))}
+            <Link to={`/formato/${f.id_rel}/imprimir`} target="_blank" className="text-sm font-medium text-brand-600 hover:underline">Vista de impresión</Link>
+          </span>
+        }
       >{f.nombre}</Titulo>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>Estatus:</span><Badge>{f.estatus}</Badge>
