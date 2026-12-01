@@ -74,7 +74,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T
 }
 
-// Descarga un archivo (p. ej. el PDF o Word de un formato desde api-svc-docs) con la sesión del usuario.
+// Descarga un archivo (p. ej. el PDF o Excel de un formato desde api-svc-docs) con la sesión del usuario.
 // No basta un <a href>: el servicio exige el encabezado Authorization.
 export async function descargar(path: string, nombrePorOmision: string) {
   await renovarSiHaceFalta(path)

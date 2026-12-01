@@ -209,7 +209,7 @@ export function FormatoPage() {
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [obs, setObs] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const [descargando, setDescargando] = useState<'pdf' | 'docx' | null>(null)
+  const [descargando, setDescargando] = useState<'pdf' | 'xlsx' | null>(null)
 
   useEffect(() => { if (d) setC(d.formato.contenido) }, [d])
   if (cargando && !d) return <Cargando />
@@ -232,13 +232,13 @@ export function FormatoPage() {
         sub={`${f.codigo}${f.parcial ? ` · Parcial ${f.parcial}` : ''} · ${d.asignacion.alumno?.nombre_completo ?? ''}`}
         acciones={
           <span className="no-print flex flex-wrap items-center gap-3">
-            {(['pdf', 'docx'] as const).map((t) => (
+            {(['pdf', 'xlsx'] as const).map((t) => (
               <Button key={t} variant="secondary" disabled={descargando !== null}
                 onClick={async () => {
                   setDescargando(t); setMsg(null)
                   try { await descargar(`/formatos/${f.id_rel}/documento?tipo=${t}`, `${f.codigo}.${t}`) } catch (e) { setMsg({ tipo: 'error', texto: mensajeError(e) }) } finally { setDescargando(null) }
                 }}>
-                {descargando === t ? 'Generando…' : t === 'pdf' ? 'Descargar PDF' : 'Descargar Word'}
+                {descargando === t ? 'Generando…' : t === 'pdf' ? 'Descargar PDF' : 'Descargar Excel'}
               </Button>
             ))}
             <Link to={`/formato/${f.id_rel}/imprimir`} target="_blank" className="text-sm font-medium text-brand-600 hover:underline">Vista de impresión</Link>

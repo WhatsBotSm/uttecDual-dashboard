@@ -10,7 +10,7 @@ Errores: `{ "error": "mensaje" }` con el código HTTP correspondiente.
 
 ## Qué servicio atiende cada ruta (proxy de `vite.config.ts`)
 - **api-svc-personal** (`VITE_API_PERSONAL`, por defecto `http://localhost:4001`): `/auth/*` excepto `/auth/programas`, `/enlace/usuarios`, `/enlace/mentores`.
-- **api-svc-docs** (`VITE_API_DOCS`, por defecto `http://localhost:4003`): `GET /formatos/:id/documento?tipo=pdf|docx`, el PDF o Word del formato.
+- **api-svc-docs** (`VITE_API_DOCS`, por defecto `http://localhost:4003`): `GET /formatos/:id/documento?tipo=pdf|xlsx`, el PDF o el Excel oficial llenado del formato.
 - **api-svc-academy** (`VITE_API_PROXY_TARGET`, por defecto `http://localhost:4002`): todo lo demás, incluido `/auth/programas`.
   Las rutas que academy todavía no migra responden 404.
 
