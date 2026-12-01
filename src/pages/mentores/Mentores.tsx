@@ -43,7 +43,7 @@ interface ActEval {
 interface EvalData {
   formato: { id_rel: number; parcial: number; estatus: EstatusFormato; estatus_evaluacion: EstatusEvaluacion; observaciones: string | null; retroalimentacion: string | null; contenido: Record<string, unknown> }
   escala: Escala[]
-  competencias: { id_cat_competencia: number; no_competencia: number; descripcion_competencia: string; asignaturas: { id_asignatura: number; clave: string; nombre: string; actividades: ActEval[] }[] }[]
+  competencias: { id_cat_competencia: number; no_competencia: number; descripcion_competencia: string; asignaturas: { id_asignatura: number; clave: string; nombre: string; ambito_evaluacion: 'IE' | 'UE' | null; la_evalua_el_mentor_ue: boolean; actividades: ActEval[] }[] }[]
   calificaciones: { id_asignatura: number; clave: string; promedio: number | null; calificadas: number; actividades: number }[]
   todas_calificadas: boolean
 }
@@ -87,18 +87,19 @@ function EvaluacionParcial({ idAsignacion, parcial, puedeCalificar, alCambiar }:
             const prom = d.calificaciones.find((x) => x.id_asignatura === s.id_asignatura)?.promedio
             return (
               <div key={s.id_asignatura} className="mb-2 last:mb-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.clave} — {s.nombre} <span className="ml-2 normal-case text-slate-400">promedio de la asignatura: {prom ?? '—'}</span></p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.clave} — {s.nombre} <span className="ml-2 normal-case text-slate-400">{s.la_evalua_el_mentor_ue ? `promedio de la asignatura: ${prom ?? '—'}` : s.ambito_evaluacion === 'IE' ? 'la evalúa la Institución Educativa' : 'sin clasificar IE/UE: pide al Enlace que la clasifique'}</span></p>
                 <table className="mt-1 w-full text-left text-sm">
                   <tbody className="divide-y divide-slate-100">
                     {s.actividades.map((a) => (
                       <tr key={a.id_actividades}>
                         <td className="py-2 pr-3 align-top">{a.descripcion_actividad}<span className="block text-xs text-slate-500">Evidencia: {a.entregable ?? '—'} · {a.horas_dedicacion ?? '—'} h</span></td>
                         <td className="w-52 py-2 align-top">
+                          {!s.la_evalua_el_mentor_ue ? <span className="text-xs text-slate-400">No la califica el Mentor de UE</span> : (
                           <select className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm" value={a.desempeno ?? ''} disabled={bloqueada}
                             onChange={(e) => accion(() => api.put(`/actividades/${a.id_actividades}/desempeno`, { desempeno: e.target.value || null }))}>
                             <option value="">Sin calificar</option>
                             {d.escala.map((n) => <option key={n.codigo} value={n.codigo}>{n.codigo} — {n.nombre} ({n.valor})</option>)}
-                          </select>
+                          </select>)}
                         </td>
                       </tr>
                     ))}
@@ -132,6 +133,7 @@ interface CierreO {
   estatus_evaluacion: EstatusEvaluacion
   guardadas: Record<string, { codigo: string }> | null
   asignaturas: { id_asignatura: number; clave: string; nombre: string; promedio: number | null; codigo_sugerido: string | null }[]
+  asignaturas_ie: { id_asignatura: number; clave: string; nombre: string; ambito_evaluacion: 'IE' | 'UE' | null }[]
 }
 function CierreCuatrimestre({ idAsignacion, idFormatoO }: { idAsignacion: number; idFormatoO?: number }) {
   const { datos: d, recargar } = useCarga(() => api.get<CierreO>(`/asignaciones/${idAsignacion}/cierre-o`), [idAsignacion])
@@ -159,6 +161,7 @@ function CierreCuatrimestre({ idAsignacion, idFormatoO }: { idAsignacion: number
               <option value="">Selecciona…</option>{d.escala.map((n) => <option key={n.codigo} value={n.codigo}>{n.codigo} — {n.nombre}</option>)}
             </select>) },
         ]} />
+        {d.asignaturas_ie.length > 0 && <p className="text-xs text-slate-500">No las califica el Mentor de UE (las evalúa la Institución Educativa o falta clasificarlas): {d.asignaturas_ie.map((a) => a.clave).join(', ')}</p>}
         {!cerrado && d.puede_cerrar && <Campo label="Retroalimentación final del cuatrimestre"><textarea className={inputCls} rows={3} value={retro} onChange={(e) => setRetro(e.target.value)} /></Campo>}
         {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
         <div className="flex gap-2">
