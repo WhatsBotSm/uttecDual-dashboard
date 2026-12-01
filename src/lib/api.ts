@@ -74,12 +74,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T
 }
 
-// Descarga un archivo (p. ej. el PDF o Excel de un formato desde api-svc-docs) con la sesión del usuario.
-// No basta un <a href>: el servicio exige el encabezado Authorization.
-export async function descargar(path: string, nombrePorOmision: string) {
+// Pide un archivo (PDF o Excel de un formato a api-svc-docs) con la sesión del usuario. No basta un <a href>: el
+// servicio exige el encabezado Authorization.
+export async function pedirArchivo(path: string, opciones: { body?: unknown; signal?: AbortSignal } = {}) {
   await renovarSiHaceFalta(path)
   const token = getToken()
-  const res = await fetch(API_BASE + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  const res = await fetch(API_BASE + path, {
+    method: opciones.body === undefined ? 'GET' : 'POST',
+    headers: { ...(opciones.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: opciones.body === undefined ? undefined : JSON.stringify(opciones.body),
+    signal: opciones.signal,
+  })
   if (!res.ok) {
     let msg = `Error ${res.status}`
     try { msg = ((await res.json()) as { error?: string }).error ?? msg } catch { /* sin cuerpo JSON */ }
@@ -92,11 +97,16 @@ export async function descargar(path: string, nombrePorOmision: string) {
   const disp = res.headers.get('Content-Disposition') ?? ''
   const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disp)?.[1]
   const ascii = /filename="([^"]+)"/i.exec(disp)?.[1]
-  const nombre = utf8 ? decodeURIComponent(utf8) : ascii ?? nombrePorOmision
-  const url = URL.createObjectURL(await res.blob())
+  return { blob: await res.blob(), nombre: utf8 ? decodeURIComponent(utf8) : ascii ?? null }
+}
+
+// Descarga un archivo con el nombre que manda el servicio
+export async function descargar(path: string, nombrePorOmision: string) {
+  const { blob, nombre } = await pedirArchivo(path)
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = nombre
+  a.download = nombre ?? nombrePorOmision
   document.body.appendChild(a)
   a.click()
   a.remove()

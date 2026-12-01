@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
-import { FormatoImprimible } from '../components/FormatoImprimible'
 import { Modal } from '../components/Modal'
+import { VistaPreviaPdf } from '../components/VistaPreviaPdf'
 import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api, descargar, mensajeError } from '../lib/api'
@@ -277,7 +277,7 @@ export function FormatoPage() {
         </Card>
       )}
 
-      <FormatoImprimible data={{ ...d, formato: { ...d.formato, contenido: editable ? c : d.formato.contenido } }} />
+      <VistaPreviaPdf data={d} contenido={editable && !sinContenidoPropio ? c : undefined} />
     </div>
   )
 }
@@ -292,9 +292,9 @@ export function ImprimirFormatoPage() {
     <div className="min-h-screen bg-slate-200 py-6">
       <div className="no-print mx-auto mb-4 flex w-full max-w-[210mm] items-center justify-between px-2">
         <button type="button" onClick={() => navigate(-1)} className="text-sm text-brand-600 hover:underline">← Volver</button>
-        <Button onClick={() => window.print()}>Imprimir / Guardar como PDF</Button>
+        <span className="text-sm text-slate-600">Imprime o guarda con los botones del visor de PDF.</span>
       </div>
-      <FormatoImprimible data={d} />
+      <div className="mx-auto max-w-[230mm] px-2"><VistaPreviaPdf data={d} alto="calc(100vh - 6rem)" /></div>
     </div>
   )
 }

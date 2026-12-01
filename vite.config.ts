@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
         // /auth/programas es un catálogo de academy, no de personal
         '^/api/auth/(?!programas)': personalTarget,
         '^/api/enlace/(usuarios|mentores)(/|\\?|$)': personalTarget,
-        '^/api/formatos/\\d+/documento': docsTarget,
+        '^/api/formatos/\\d+/(documento|vista-previa)': docsTarget,
         '/api': restoTarget,
       },
     },
