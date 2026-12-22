@@ -6,7 +6,7 @@ import type { Rol } from './lib/types'
 import { inicioPorRol, LoginPage, RegistroPage } from './pages/Acceso'
 import { FormatoPage, ImprimirFormatoPage } from './pages/FormatoPage'
 import { PerfilPage } from './pages/Perfil'
-import { AlumnoCatalogoPage, AlumnoDashboardPage, AlumnoEstadiaPage, AlumnoFormatosPage } from './pages/alumno/Alumno'
+import { AlumnoCatalogoPage, AlumnoDashboardPage, AlumnoEstanciaPage, AlumnoFormatosPage } from './pages/alumno/Alumno'
 import { EnlaceAsignacionesPage, EnlaceDashboardPage, EnlaceEmpresasPage, EnlaceRevisionPage, EnlaceSolicitudesPage } from './pages/enlace/Enlace'
 import { EnlaceCompetenciasPage, EnlacePlaneacionPage, EnlaceProgramasPage } from './pages/enlace/Catalogos'
 import { EnlacePersonasPage } from './pages/enlace/Personas'
@@ -48,7 +48,7 @@ function Rutas() {
 
       <Route path="/alumno" element={<Protegida roles={['ALUMNO']}><AlumnoDashboardPage /></Protegida>} />
       <Route path="/alumno/catalogo" element={<Protegida roles={['ALUMNO']}><AlumnoCatalogoPage /></Protegida>} />
-      <Route path="/alumno/estadia" element={<Protegida roles={['ALUMNO']}><AlumnoEstadiaPage /></Protegida>} />
+      <Route path="/alumno/estancia" element={<Protegida roles={['ALUMNO']}><AlumnoEstanciaPage /></Protegida>} />
       <Route path="/alumno/formatos" element={<Protegida roles={['ALUMNO']}><AlumnoFormatosPage /></Protegida>} />
 
       <Route path="/mentor-ue" element={<Protegida roles={['MENTOR_UE']}><ListaAlumnosPage base="/mentor-ue" titulo="Alumnos asignados" sub="Evalúa los 3 parciales de cada alumno de tu unidad económica." /></Protegida>} />

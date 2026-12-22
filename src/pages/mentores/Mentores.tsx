@@ -7,6 +7,7 @@ import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
 import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
+import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import type { AsignacionResumen, DetalleAsignacion, Escala, EstatusEvaluacion, EstatusFormato } from '../../lib/types'
 
 export function ListaAlumnosPage({ base, titulo, sub }: { base: string; titulo: string; sub: string }) {
@@ -70,7 +71,7 @@ function EvaluacionParcial({ idAsignacion, parcial, puedeCalificar, alCambiar }:
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => setDetalle(true)} className="text-sm font-medium text-brand-600 hover:underline">▸ Ver detalle del reporte del alumno</button>
-        <Link to={`/formato/${f.id_rel}`} className="text-sm font-medium text-brand-600 hover:underline">Abrir formato Ñ completo →</Link>
+        <Link to={`/formato/${f.id_rel}`} className="text-sm font-medium text-brand-600 hover:underline">Abrir formato {ETIQUETA_FORMATO.N} completo →</Link>
       </div>
       <Modal open={detalle} title={`Reporte del alumno — Parcial ${parcial}`} onClose={() => setDetalle(false)} footer={<Button variant="ghost" onClick={() => setDetalle(false)}>Cerrar</Button>}>
         <div className="space-y-3 text-sm">
@@ -211,7 +212,7 @@ export function MentorUeDetallePage() {
       <CierreCuatrimestre idAsignacion={d.id_asignacion} idFormatoO={d.formatos.find((f) => f.clave === 'O')?.id_rel} />
       <Card title="Formatos del alumno (consulta)">
         <ul className="flex flex-wrap gap-4 text-sm">
-          {d.formatos.filter((f) => ['K', 'L', 'M'].includes(f.clave)).map((f) => <li key={f.id_rel}><Link to={`/formato/${f.id_rel}`} className="text-brand-600 hover:underline">{f.codigo.replace('FOR-GSE-SAC-01-', 'Formato ')} — {f.nombre.split(' de ')[0]}</Link> <Badge>{f.estatus}</Badge></li>)}
+          {d.formatos.filter((f) => ['K', 'L', 'M'].includes(f.clave)).map((f) => <li key={f.id_rel}><Link to={`/formato/${f.id_rel}`} className="text-brand-600 hover:underline">{nombreFormato(f.clave)} — {f.nombre.split(' de ')[0]}</Link> <Badge>{f.estatus}</Badge></li>)}
         </ul>
       </Card>
     </div>
@@ -236,7 +237,7 @@ export function MentorAcademicoDetallePage() {
       </Card>
       <Card title="Historial y formatos de la estancia">
         <Table rows={d.formatos} rowKey={(f) => String(f.id_rel)} columns={[
-          { header: 'Formato', render: (f) => `${f.codigo.replace('FOR-GSE-SAC-01-', 'Formato ')}${f.parcial ? ` · P${f.parcial}` : ''}` }, { header: 'Nombre', render: (f) => f.nombre },
+          { header: 'Formato', render: (f) => `${nombreFormato(f.clave)}${f.parcial ? ` · P${f.parcial}` : ''}` }, { header: 'Nombre', render: (f) => f.nombre },
           { header: 'Estatus', render: (f) => <Badge>{f.estatus}</Badge> },
           { header: 'Evaluación', render: (f) => (f.clave === 'N' || f.clave === 'O' ? <Badge>{f.estatus_evaluacion}</Badge> : '—') },
           { header: '', render: (f) => <span className="flex gap-3"><Link to={`/formato/${f.id_rel}`} className="text-brand-600 hover:underline">Consultar</Link><Link to={`/formato/${f.id_rel}/imprimir`} target="_blank" className="text-brand-600 hover:underline">Imprimir</Link></span> },

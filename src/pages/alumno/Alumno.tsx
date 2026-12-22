@@ -7,6 +7,7 @@ import { Table } from '../../components/Table'
 import { Alerta, Cargando, Titulo, fechaCorta, useCarga } from '../../components/ui'
 import { CompletarPerfilAlumno } from '../../components/PerfilAcademico'
 import { api, ApiError, mensajeError } from '../../lib/api'
+import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import type { AsignacionResumen, DetalleAsignacion, FormatoItem, PerfilAlumno } from '../../lib/types'
 
 interface Dash {
@@ -18,7 +19,7 @@ interface Dash {
   formatos: FormatoItem[]
 }
 
-const etiquetaFormato = (f: FormatoItem) => `${f.codigo.replace('FOR-GSE-SAC-01-', 'Formato ')}${f.parcial ? ` · Parcial ${f.parcial}` : ''}`
+const etiquetaFormato = (f: FormatoItem) => `${nombreFormato(f.clave)}${f.parcial ? ` · Parcial ${f.parcial}` : ''}`
 
 // Sin perfil académico (404) se pide completarlo antes de mostrar el panel.
 export function AlumnoDashboardPage() {
@@ -130,7 +131,7 @@ export function AlumnoCatalogoPage() {
   )
 }
 
-export function AlumnoEstadiaPage() {
+export function AlumnoEstanciaPage() {
   const dash = useCarga(() => api.get<Dash>('/alumno/dashboard'))
   const id = dash.datos?.asignacion?.id_asignacion
   const det = useCarga(async () => (id ? api.get<DetalleAsignacion>(`/asignaciones/${id}`) : null), [id])
@@ -173,7 +174,7 @@ export function AlumnoEstadiaPage() {
           </div>
         ))}
       </Card>
-      <Card title="Puestos de aprendizaje" actions={<Link to={`/formato/${d.formatos.find((f) => f.clave === 'M')?.id_rel}`} className="text-sm text-brand-600 hover:underline">Gestionar (formato M)</Link>}>
+      <Card title="Puestos de aprendizaje" actions={<Link to={`/formato/${d.formatos.find((f) => f.clave === 'M')?.id_rel}`} className="text-sm text-brand-600 hover:underline">Gestionar (formato {ETIQUETA_FORMATO.M})</Link>}>
         {d.puestos.length === 0 ? <p className="text-sm text-slate-500">Sin puestos registrados.</p> : <ul className="list-disc pl-5 text-sm">{d.puestos.map((p) => <li key={p.id_puesto}>{p.nombre} — {p.periodo ?? 'sin periodo'}</li>)}</ul>}
       </Card>
     </div>
