@@ -104,9 +104,9 @@ export function PerfilPage() {
             <Dato etiqueta="Teléfono">{usuario.telefono}</Dato>
             {esAlumno && (academico.cargando ? <Cargando /> : a ? (
               <>
-                <Dato etiqueta="Carrera (programa educativo)">{`${a.nombre_carrera}${a.version ? ` (plan ${a.version})` : ''}`}</Dato>
+                <Dato etiqueta="Programa Educativo">{`${a.nombre_carrera}${a.version ? ` (plan ${a.version})` : ''}`}</Dato>
                 <Dato etiqueta="Cuatrimestre actual">{a.cuatrimestre_actual ? `${a.cuatrimestre_actual}º cuatrimestre` : null}</Dato>
-                {a.division && <Dato etiqueta="División">{a.division}</Dato>}
+                {a.division && <Dato etiqueta="División Académica">{a.division}</Dato>}
               </>
             ) : (
               <div className="sm:col-span-2"><Alerta tipo="aviso">Aún no tienes perfil académico. Complétalo desde el panel principal.</Alerta></div>
@@ -139,7 +139,7 @@ export function PerfilPage() {
             <Campo label="Teléfono"><input className={inputCls} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Campo>
             {a && (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Campo label="Carrera (programa educativo)" ayuda={a.asignado ? 'No se puede cambiar mientras tengas una estancia activa.' : `Solo carreras de tu plan ${a.version ?? ''}. Para cambiar de plan acude con el Enlace de Educación Dual.`}>
+                <Campo label="Programa Educativo" ayuda={a.asignado ? 'No se puede cambiar mientras tengas una estancia activa.' : `Solo programas educativos de tu plan ${a.version ?? ''}. Para cambiar de plan acude con el Enlace de Educación Dual.`}>
                   <select className={inputCls} required disabled={a.asignado} value={f.id_programa} onChange={(e) => {
                     const prog = progs.datos?.find((p) => String(p.id) === e.target.value)
                     setF({ ...f, id_programa: e.target.value, cuatrimestre: ajustarCuatrimestre(prog, f.cuatrimestre) })

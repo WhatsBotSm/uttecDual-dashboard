@@ -13,12 +13,18 @@ type Ambito = 'IE' | 'UE'
 const AMBITOS: Record<Ambito, string> = { IE: 'Institución Educativa', UE: 'Unidad Económica' }
 const BadgeAmbito = ({ v }: { v: Ambito | null | undefined }) =>
   v ? <Badge tone={v === 'UE' ? 'blue' : 'purple'}>{v}</Badge> : <Badge tone="amber">Sin clasificar</Badge>
+// Duración (cuatrimestres) que exige cada versión del programa; el backend valida lo mismo
+const DURACION_POR_VERSION: Record<Programa['version'], number> = { 2020: 5, 2024: 8 }
+const errorDuracion = (p: Partial<Programa> | null) => {
+  const esperada = DURACION_POR_VERSION[p?.version ?? '2024']
+  return Number(p?.duracion) === esperada ? null : `Para la versión ${p?.version ?? '2024'} la duración debe ser de ${esperada} cuatrimestres.`
+}
 interface Asig { id_asignatura: number; nombre: string; clave: string; descripcion: string | null; horas_totales: number | null; ubicacion: string | null; optativa: boolean; ambito_evaluacion: Ambito | null; id_cat_programa_educativo: number }
 
 function SelectorPrograma({ programas, valor, onChange }: { programas: Programa[]; valor: string; onChange: (v: string) => void }) {
   return (
     <select className="rounded-md border border-slate-300 px-3 py-2 text-sm" value={valor} onChange={(e) => onChange(e.target.value)}>
-      {programas.map((p) => <option key={p.id_cat_programa_educativo} value={p.id_cat_programa_educativo}>{p.nombre_carrera} (v{p.version})</option>)}
+      {programas.map((p) => <option key={p.id_cat_programa_educativo} value={p.id_cat_programa_educativo}>{p.nombre_carrera} ({p.version})</option>)}
     </select>
   )
 }
@@ -45,11 +51,11 @@ export function EnlaceProgramasPage() {
   if (progs.cargando) return <Cargando />
   return (
     <div className="space-y-6">
-      <Titulo sub="La versión del programa (2020 o 2024) define la escala de evaluación que usa el Mentor de la UE." acciones={<Button onClick={() => { setErr(null); setP({ version: '2024', duracion: 6 }) }}>+ Nuevo programa</Button>}>Programas educativos y asignaturas</Titulo>
+      <Titulo sub="La versión del programa (2020 o 2024) define la escala de evaluación que usa el Mentor de la UE." acciones={<Button onClick={() => { setErr(null); setP({ version: '2024', duracion: DURACION_POR_VERSION['2024'] }) }}>+ Nuevo programa</Button>}>Programas educativos y asignaturas</Titulo>
       <Card title="Programas educativos">
         <Table rows={progs.datos ?? []} rowKey={(x) => String(x.id_cat_programa_educativo)} columns={[
-          { header: 'Carrera', render: (x) => x.nombre_carrera }, { header: 'División', render: (x) => x.division }, { header: 'Duración', render: (x) => (x.duracion ? `${x.duracion} cuatrimestres` : '—') },
-          { header: 'Versión', render: (x) => <Badge tone={x.version === '2024' ? 'purple' : 'blue'}>{`v${x.version}`}</Badge> }, { header: 'Estatus', render: (x) => <Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVO' : 'INACTIVO'}</Badge> },
+          { header: 'Programa Educativo', render: (x) => x.nombre_carrera }, { header: 'División Académica', render: (x) => x.division }, { header: 'Duración', render: (x) => (x.duracion ? `${x.duracion} cuatrimestres` : '—') },
+          { header: 'Versión', render: (x) => <Badge tone={x.version === '2024' ? 'purple' : 'blue'}>{x.version}</Badge> }, { header: 'Estatus', render: (x) => <Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVO' : 'INACTIVO'}</Badge> },
           { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setP(x) }}>Editar</button> },
         ]} />
       </Card>
@@ -59,14 +65,15 @@ export function EnlaceProgramasPage() {
           { header: 'Evalúa', render: (x) => <BadgeAmbito v={x.ambito_evaluacion} /> }, { header: 'Optativa', render: (x) => (x.optativa ? 'Sí' : 'No') }, { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setA(x) }}>Editar</button> },
         ]} />
       </Card>
-      <Modal open={!!p} title={p?.id_cat_programa_educativo ? 'Editar programa' : 'Nuevo programa'} onClose={() => setP(null)} footer={<><Button variant="ghost" onClick={() => setP(null)}>Cancelar</Button><Button onClick={guardarP} disabled={!p?.nombre_carrera || !p?.division}>Guardar</Button></>}>
+      <Modal open={!!p} title={p?.id_cat_programa_educativo ? 'Editar programa' : 'Nuevo programa'} onClose={() => setP(null)} footer={<><Button variant="ghost" onClick={() => setP(null)}>Cancelar</Button><Button onClick={guardarP} disabled={!p?.nombre_carrera || !p?.division || !!errorDuracion(p)}>Guardar</Button></>}>
         <div className="space-y-3">
-          <Campo label="Nombre de la carrera"><input className={inputCls} value={p?.nombre_carrera ?? ''} onChange={(e) => setP({ ...p, nombre_carrera: e.target.value })} /></Campo>
-          <Campo label="División"><input className={inputCls} value={p?.division ?? ''} onChange={(e) => setP({ ...p, division: e.target.value })} /></Campo>
+          <Campo label="Nombre del Programa Educativo"><input className={inputCls} value={p?.nombre_carrera ?? ''} onChange={(e) => setP({ ...p, nombre_carrera: e.target.value })} /></Campo>
+          <Campo label="División Académica"><input className={inputCls} value={p?.division ?? ''} onChange={(e) => setP({ ...p, division: e.target.value })} /></Campo>
           <div className="grid grid-cols-2 gap-3">
-            <Campo label="Duración (cuatrimestres)"><input className={inputCls} type="number" value={p?.duracion ?? ''} onChange={(e) => setP({ ...p, duracion: Number(e.target.value) })} /></Campo>
-            <Campo label="Versión del programa" ayuda="Define la escala de evaluación."><select className={inputCls} value={p?.version ?? '2024'} onChange={(e) => setP({ ...p, version: e.target.value as '2020' | '2024' })}><option value="2020">2020 (AU, DE, SA, NA, SE)</option><option value="2024">2024 (E, A, B, R, P)</option></select></Campo>
+            <Campo label="Duración (cuatrimestres)" ayuda="Versión 2020: 5 cuatrimestres. Versión 2024: 8 cuatrimestres."><input className={`${inputCls} ${errorDuracion(p) ? 'border-red-500' : ''}`} type="number" min={1} value={p?.duracion ?? ''} onChange={(e) => setP({ ...p, duracion: Number(e.target.value) })} /></Campo>
+            <Campo label="Versión del programa" ayuda="Define la escala de evaluación."><select className={inputCls} value={p?.version ?? '2024'} onChange={(e) => { const version = e.target.value as '2020' | '2024'; setP({ ...p, version, duracion: DURACION_POR_VERSION[version] }) }}><option value="2020">2020 (AU, DE, SA, NA, SE)</option><option value="2024">2024 (E, A, B, R, P)</option></select></Campo>
           </div>
+          {p && errorDuracion(p) && <Alerta tipo="aviso">{errorDuracion(p)}</Alerta>}
           {p?.id_cat_programa_educativo && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.activo ?? true} onChange={(e) => setP({ ...p, activo: e.target.checked })} />Activo</label>}
           {err && <Alerta>{err}</Alerta>}
         </div>

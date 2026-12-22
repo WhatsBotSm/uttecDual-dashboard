@@ -9,6 +9,7 @@ import { Alerta, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from 
 import { api, mensajeError } from '../../lib/api'
 import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import type { AsignacionResumen, FormatoItem } from '../../lib/types'
+import type { Empresa } from '../unidadEconomica/UnidadEconomica'
 
 // ---------------- Dashboard ----------------
 interface Dash { alumnos_sin_asignar: number; empresas_con_cupo: number; formatos_en_revision: number; solicitudes_abiertas: number; evaluaciones_total: number; evaluaciones_completadas: number }
@@ -85,7 +86,7 @@ export function EnlaceSolicitudesPage() {
       {(error || msg) && <Alerta>{error ?? msg}</Alerta>}
       <Card>{cargando ? <Cargando /> : (
         <Table rows={datos ?? []} rowKey={(s) => String(s.id_solicitud)} emptyMessage="Sin solicitudes." onRowClick={(s) => navigate(`/enlace/solicitudes/${s.id_solicitud}`)} columns={[
-          { header: 'Alumno', render: (s) => <Link to={`/enlace/solicitudes/${s.id_solicitud}`} className="font-medium text-brand-600 hover:underline" onClick={(e) => e.stopPropagation()}>{`${s.alumno?.nombre_completo ?? ''} (${s.matricula})`}</Link> }, { header: 'Programa', render: (s) => s.nombre_carrera },
+          { header: 'Alumno', render: (s) => <Link to={`/enlace/solicitudes/${s.id_solicitud}`} className="font-medium text-brand-600 hover:underline" onClick={(e) => e.stopPropagation()}>{`${s.alumno?.nombre_completo ?? ''} (${s.matricula})`}</Link> }, { header: 'Programa Educativo', render: (s) => s.nombre_carrera },
           { header: 'Unidad económica', render: (s) => s.empresa }, { header: 'Iniciativa', render: (s) => s.nombre_proyecto ?? '—' }, { header: 'Fecha', render: (s) => fechaCorta(s.fecha_solicitud) },
           { header: 'Estatus', render: (s) => (
             <select className="rounded-md border border-slate-300 px-2 py-1 text-sm" value={s.estatus} onClick={(e) => e.stopPropagation()} onChange={(e) => cambiar(s.id_solicitud, e.target.value)}>
@@ -140,7 +141,7 @@ export function EnlaceAsignacionesPage() {
       {msg && <Alerta tipo="info">{msg}</Alerta>}
       <Card title="Alumnos sin asignar">
         <Table rows={sin.datos ?? []} rowKey={(a) => String(a.id_alumno)} emptyMessage="Todos los alumnos activos están asignados." columns={[
-          { header: 'Alumno', render: (a) => a.alumno?.nombre_completo ?? '' }, { header: 'Matrícula', render: (a) => a.matricula }, { header: 'Programa', render: (a) => `${a.nombre_carrera} (v${a.version})` }, { header: 'Cuatrimestre', render: (a) => `${a.cuatrimestre_actual}º` },
+          { header: 'Alumno', render: (a) => a.alumno?.nombre_completo ?? '' }, { header: 'Matrícula', render: (a) => a.matricula }, { header: 'Programa Educativo', render: (a) => `${a.nombre_carrera} (${a.version})` }, { header: 'Cuatrimestre', render: (a) => `${a.cuatrimestre_actual}º` },
           { header: 'Solicitud', render: (a) => (a.empresa_solicitada ? emps.datos?.find((e) => e.id_empresa === a.empresa_solicitada)?.razon_social : '—') },
           { header: '', render: (a) => <Button variant="secondary" onClick={() => abrir(a)}>Asignar</Button> },
         ]} />
@@ -193,64 +194,44 @@ export function EnlaceAsignacionesPage() {
 }
 
 // ---------------- Unidades económicas ----------------
-interface Empresa { id_empresa: number; razon_social: string; direccion: string | null; telefono: string | null; cupo_total_alumno: number; cupo_actual: number; apoyos: string | null; horarios: string | null; monto: string | null; activo: boolean; iniciativas: Iniciativa[] }
-interface Iniciativa { id_iniciativa_empresa: number; nombre_proyecto: string; descripcion: string | null; cupo_por_iniciativa: number; objetivo_proyecto: string | null; duracion: string | null; fecha_inicio: string | null; fecha_fin: string | null }
+// El Enlace solo consulta, da de alta (razón social, para vincular al Mentor de UE) y activa o desactiva.
+// La información de la empresa y sus iniciativas (proyectos) las captura la propia Unidad Económica.
 export function EnlaceEmpresasPage() {
   const { datos, error, cargando, recargar } = useCarga(() => api.get<Empresa[]>('/enlace/empresas'))
-  const [e, setE] = useState<Partial<Empresa> | null>(null)
-  const [ini, setIni] = useState<{ idEmpresa: number; v: Partial<Iniciativa> } | null>(null)
+  const [alta, setAlta] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const s = (k: keyof Empresa) => (ev: { target: { value: string } }) => setE({ ...e, [k]: ev.target.value })
-  const guardar = async () => {
-    try { if (e?.id_empresa) await api.put(`/enlace/empresas/${e.id_empresa}`, e); else await api.post('/enlace/empresas', e); setE(null); recargar() } catch (x) { setErr(mensajeError(x)) }
+  const crear = async () => {
+    try { await api.post('/enlace/empresas', { razon_social: alta }); setAlta(null); recargar() } catch (x) { setErr(mensajeError(x)) }
   }
-  const guardarIni = async () => {
-    if (!ini) return
-    try { if (ini.v.id_iniciativa_empresa) await api.put(`/enlace/iniciativas/${ini.v.id_iniciativa_empresa}`, ini.v); else await api.post(`/enlace/empresas/${ini.idEmpresa}/iniciativas`, ini.v); setIni(null); recargar() } catch (x) { setErr(mensajeError(x)) }
+  const alternar = async (x: Empresa) => {
+    setErr(null)
+    try { await api.put(`/enlace/empresas/${x.id_empresa}/estatus`, { activo: !x.activo }); recargar() } catch (z) { setErr(mensajeError(z)) }
   }
   return (
     <div className="space-y-6">
-      <Titulo acciones={<Button onClick={() => { setErr(null); setE({ cupo_total_alumno: 1 }) }}>+ Nueva unidad económica</Button>}>Unidades económicas</Titulo>
+      <Titulo sub="La información de cada unidad económica y sus iniciativas (proyectos) solo la captura y modifica la propia Unidad Económica, desde la cuenta de su Mentor de UE." acciones={<Button onClick={() => { setErr(null); setAlta('') }}>+ Nueva unidad económica</Button>}>Unidades económicas</Titulo>
       {error && <Alerta>{error}</Alerta>}
+      {err && alta === null && <Alerta>{err}</Alerta>}
       {cargando ? <Cargando /> : datos?.map((x) => (
-        <Card key={x.id_empresa} title={x.razon_social} actions={<div className="flex items-center gap-3"><Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVA' : 'INACTIVA'}</Badge><button type="button" className="text-sm text-brand-600 hover:underline" onClick={() => { setErr(null); setE(x) }}>Editar</button></div>}>
-          <p className="text-sm text-slate-600">{x.direccion} · {x.telefono} · Horario: {x.horarios ?? '—'} · Apoyos: {x.apoyos ?? '—'} · Monto: {x.monto ? `$${x.monto}` : '—'}</p>
+        <Card key={x.id_empresa} title={x.razon_social} actions={<div className="flex items-center gap-3"><Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVA' : 'INACTIVA'}</Badge><button type="button" className={`text-sm hover:underline ${x.activo ? 'text-red-600' : 'text-brand-600'}`} onClick={() => alternar(x)}>{x.activo ? 'Desactivar' : 'Activar'}</button></div>}>
+          <p className="text-sm text-slate-600">{x.direccion ?? 'Sin dirección'} · {x.telefono ?? 'Sin teléfono'} · Horario: {x.horarios ?? '—'} · Apoyos: {x.apoyos ?? '—'} · Monto: {x.monto ? `$${x.monto}` : '—'}</p>
           <p className="mt-1 text-sm">Cupo: <strong>{x.cupo_actual}</strong> disponible de {x.cupo_total_alumno}</p>
           <div className="mt-3 border-t border-slate-100 pt-3">
-            <div className="mb-1 flex items-center justify-between"><p className="text-sm font-semibold text-slate-700">Iniciativas / proyectos</p><button type="button" className="text-sm text-brand-600 hover:underline" onClick={() => { setErr(null); setIni({ idEmpresa: x.id_empresa, v: { cupo_por_iniciativa: 1 } }) }}>+ Agregar</button></div>
-            <ul className="space-y-1 text-sm">{x.iniciativas.map((i) => (
-              <li key={i.id_iniciativa_empresa} className="flex justify-between"><span>{i.nombre_proyecto} <span className="text-slate-400">(cupo {i.cupo_por_iniciativa})</span></span>
-                <span className="flex gap-3"><button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setIni({ idEmpresa: x.id_empresa, v: i }) }}>Editar</button>
-                  <button type="button" className="text-red-600 hover:underline" onClick={async () => { try { await api.del(`/enlace/iniciativas/${i.id_iniciativa_empresa}`); recargar() } catch (z) { setErr(mensajeError(z)) } }}>Eliminar</button></span></li>))}</ul>
+            <p className="mb-1 text-sm font-semibold text-slate-700">Iniciativas / proyectos</p>
+            {x.iniciativas.length ? (
+              <ul className="space-y-1 text-sm">{x.iniciativas.map((i) => (
+                <li key={i.id_iniciativa_empresa}>{i.nombre_proyecto} <span className="text-slate-400">(cupo {i.cupo_por_iniciativa})</span></li>))}</ul>
+            ) : <p className="text-sm text-slate-500">La Unidad Económica aún no registra iniciativas.</p>}
           </div>
         </Card>
       ))}
-      <Modal open={!!e} title={e?.id_empresa ? 'Editar unidad económica' : 'Nueva unidad económica'} onClose={() => setE(null)} footer={<><Button variant="ghost" onClick={() => setE(null)}>Cancelar</Button><Button disabled={!e?.razon_social} onClick={guardar}>Guardar</Button></>}>
+      <Modal open={alta !== null} title="Nueva unidad económica" onClose={() => setAlta(null)} footer={<><Button variant="ghost" onClick={() => setAlta(null)}>Cancelar</Button><Button disabled={!alta?.trim()} onClick={crear}>Dar de alta</Button></>}>
         <div className="space-y-3">
-          <Campo label="Razón social"><input className={inputCls} value={e?.razon_social ?? ''} onChange={s('razon_social')} /></Campo>
-          <Campo label="Dirección"><input className={inputCls} value={e?.direccion ?? ''} onChange={s('direccion')} /></Campo>
-          <div className="grid grid-cols-2 gap-3"><Campo label="Teléfono"><input className={inputCls} value={e?.telefono ?? ''} onChange={s('telefono')} /></Campo><Campo label="Cupo total de alumnos"><input className={inputCls} type="number" min={0} value={e?.cupo_total_alumno ?? 0} onChange={s('cupo_total_alumno')} /></Campo></div>
-          <div className="grid grid-cols-2 gap-3"><Campo label="Horarios"><input className={inputCls} value={e?.horarios ?? ''} onChange={s('horarios')} /></Campo><Campo label="Monto del apoyo"><input className={inputCls} type="number" value={e?.monto ?? ''} onChange={s('monto')} /></Campo></div>
-          <Campo label="Apoyos"><input className={inputCls} value={e?.apoyos ?? ''} onChange={s('apoyos')} /></Campo>
-          {e?.id_empresa && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={e.activo ?? true} onChange={(ev) => setE({ ...e, activo: ev.target.checked })} />Activa</label>}
+          <Campo label="Razón social" ayuda="Después crea la cuenta del Mentor de UE (Personas y cuentas) vinculada a esta unidad económica; desde ella se captura la dirección, el cupo, los apoyos y las iniciativas.">
+            <input className={inputCls} value={alta ?? ''} onChange={(e) => setAlta(e.target.value)} />
+          </Campo>
           {err && <Alerta>{err}</Alerta>}
         </div>
-      </Modal>
-      <Modal open={!!ini} title={ini?.v.id_iniciativa_empresa ? 'Editar iniciativa' : 'Nueva iniciativa'} onClose={() => setIni(null)} footer={<><Button variant="ghost" onClick={() => setIni(null)}>Cancelar</Button><Button disabled={!ini?.v.nombre_proyecto} onClick={guardarIni}>Guardar</Button></>}>
-        {ini && (
-          <div className="space-y-3">
-            <Campo label="Nombre del proyecto"><input className={inputCls} value={ini.v.nombre_proyecto ?? ''} onChange={(ev) => setIni({ ...ini, v: { ...ini.v, nombre_proyecto: ev.target.value } })} /></Campo>
-            <Campo label="Descripción"><textarea className={inputCls} rows={2} value={ini.v.descripcion ?? ''} onChange={(ev) => setIni({ ...ini, v: { ...ini.v, descripcion: ev.target.value } })} /></Campo>
-            <Campo label="Objetivo del proyecto"><textarea className={inputCls} rows={2} value={ini.v.objetivo_proyecto ?? ''} onChange={(ev) => setIni({ ...ini, v: { ...ini.v, objetivo_proyecto: ev.target.value } })} /></Campo>
-            <div className="grid grid-cols-3 gap-3">
-              <Campo label="Cupo"><input className={inputCls} type="number" min={1} value={ini.v.cupo_por_iniciativa ?? 1} onChange={(ev) => setIni({ ...ini, v: { ...ini.v, cupo_por_iniciativa: Number(ev.target.value) } })} /></Campo>
-              <Campo label="Inicio"><input className={inputCls} type="date" value={(ini.v.fecha_inicio ?? '').slice(0, 10)} onChange={(ev) => setIni({ ...ini, v: { ...ini.v, fecha_inicio: ev.target.value } })} /></Campo>
-              <Campo label="Fin"><input className={inputCls} type="date" value={(ini.v.fecha_fin ?? '').slice(0, 10)} onChange={(ev) => setIni({ ...ini, v: { ...ini.v, fecha_fin: ev.target.value } })} /></Campo>
-            </div>
-            <Campo label="Duración"><input className={inputCls} value={ini.v.duracion ?? ''} onChange={(ev) => setIni({ ...ini, v: { ...ini.v, duracion: ev.target.value } })} /></Campo>
-            {err && <Alerta>{err}</Alerta>}
-          </div>
-        )}
       </Modal>
     </div>
   )

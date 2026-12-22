@@ -11,6 +11,7 @@ import { EnlaceAsignacionesPage, EnlaceDashboardPage, EnlaceEmpresasPage, Enlace
 import { EnlaceCompetenciasPage, EnlacePlaneacionPage, EnlaceProgramasPage } from './pages/enlace/Catalogos'
 import { EnlaceSolicitudDetallePage } from './pages/enlace/SolicitudDetalle'
 import { EnlacePersonasPage } from './pages/enlace/Personas'
+import { UnidadEconomicaPage } from './pages/unidadEconomica/UnidadEconomica'
 import { ListaAlumnosPage, MentorAcademicoDetallePage, MentorUeDetallePage } from './pages/mentores/Mentores'
 
 // Requiere sesión y, opcionalmente, un rol. El backend vuelve a validar rol, permiso y relación con el
@@ -53,6 +54,7 @@ function Rutas() {
       <Route path="/alumno/formatos" element={<Protegida roles={['ALUMNO']}><AlumnoFormatosPage /></Protegida>} />
 
       <Route path="/mentor-ue" element={<Protegida roles={['MENTOR_UE']}><ListaAlumnosPage base="/mentor-ue" titulo="Alumnos asignados" sub="Evalúa los 3 parciales de cada alumno de tu unidad económica." /></Protegida>} />
+      <Route path="/mentor-ue/empresa" element={<Protegida roles={['MENTOR_UE']}><UnidadEconomicaPage /></Protegida>} />
       <Route path="/mentor-ue/alumno/:id" element={<Protegida roles={['MENTOR_UE']}><MentorUeDetallePage /></Protegida>} />
 
       <Route path="/mentor-academico" element={<Protegida roles={['MENTOR_ACADEMICO']}><ListaAlumnosPage base="/mentor-academico" titulo="Alumnos supervisados" sub="Seguimiento académico en modo lectura, con historial de cuatrimestres." /></Protegida>} />
