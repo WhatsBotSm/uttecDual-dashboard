@@ -69,7 +69,7 @@ export function EnlacePersonasPage() {
           { header: 'Nombre', render: (u) => u.nombre_completo }, { header: 'Usuario (correo)', render: (u) => u.usuario },
           ...(rol === 'ALUMNO' ? [
             { header: 'Matrícula', render: (u: Fila) => u.perfil?.matricula ?? u.id_externo ?? '—' },
-            { header: 'Programa', render: (u: Fila) => (u.perfil ? u.perfil.nombre_carrera : <Badge tone="amber">Sin perfil académico</Badge>) },
+            { header: 'Programa Educativo', render: (u: Fila) => (u.perfil ? u.perfil.nombre_carrera : <Badge tone="amber">Sin perfil académico</Badge>) },
             { header: 'Cuatri.', render: (u: Fila) => (u.perfil?.cuatrimestre_actual ? `${u.perfil.cuatrimestre_actual}º` : '—') },
             { header: 'Asignado', render: (u: Fila) => (u.perfil ? (u.perfil.asignado ? 'Sí' : 'No') : '—') },
           ] : []),

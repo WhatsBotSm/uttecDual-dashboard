@@ -24,7 +24,7 @@ export function SelectCuatrimestre({ programa, value, onChange, required = true 
   const opciones = programa ? cuatrimestresPermitidos(programa.version) : []
   return (
     <select className={inputCls} required={required} disabled={!programa} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{programa ? 'Selecciona…' : 'Primero elige tu carrera'}</option>
+      <option value="">{programa ? 'Selecciona…' : 'Primero elige tu programa educativo'}</option>
       {opciones.map((c) => <option key={c} value={c}>{c}º cuatrimestre</option>)}
     </select>
   )
@@ -92,11 +92,11 @@ export function CompletarPerfilAlumno({ onListo, inicial, errorInicial }: {
       <form onSubmit={enviar} className="max-w-md space-y-3">
         <p className="text-sm text-slate-600">
           {inicial
-            ? 'No pudimos guardar tu carrera y cuatrimestre al registrarte. Revisa los datos y guárdalos de nuevo.'
-            : 'Antes de continuar indica tu carrera y el cuatrimestre que cursas. Tu matrícula se toma de tu cuenta.'}
+            ? 'No pudimos guardar tu programa educativo y cuatrimestre al registrarte. Revisa los datos y guárdalos de nuevo.'
+            : 'Antes de continuar indica tu programa educativo y el cuatrimestre que cursas. Tu matrícula se toma de tu cuenta.'}
         </p>
         {progs.cargando ? <Cargando /> : (
-          <Campo label="Carrera (programa educativo)">
+          <Campo label="Programa Educativo">
             <select className={inputCls} required value={idPrograma} onChange={(e) => {
               setIdPrograma(e.target.value)
               setCuatri((c) => ajustarCuatrimestre(progs.datos?.find((p) => String(p.id) === e.target.value), c))

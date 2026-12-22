@@ -21,7 +21,7 @@ export function ListaAlumnosPage({ base, titulo, sub }: { base: string; titulo: 
         <Table rows={datos ?? []} rowKey={(a) => String(a.id_asignacion)} emptyMessage="No tienes alumnos asignados." columns={[
           { header: 'Alumno', render: (a) => a.alumno?.nombre_completo ?? '—' },
           { header: 'Matrícula', render: (a) => a.matricula },
-          { header: 'Programa', render: (a) => `${a.programa} (v${a.version})` },
+          { header: 'Programa Educativo', render: (a) => `${a.programa} (${a.version})` },
           { header: 'Unidad económica', render: (a) => a.empresa },
           { header: 'Cuatrimestre', render: (a) => `${a.cuatrimestre}º` },
           { header: 'Asignación', render: (a) => <Badge>{a.estatus}</Badge> },

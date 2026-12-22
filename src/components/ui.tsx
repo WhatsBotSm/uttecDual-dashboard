@@ -75,3 +75,18 @@ export function Cargando() {
 }
 
 export const fechaCorta = (f?: string | null) => (f ? new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
+
+// Botón de solo icono (lápiz = modificar, X roja = quitar). El texto va en title y aria-label.
+const ICONOS = {
+  lapiz: <path strokeLinecap="round" strokeLinejoin="round" d="M16.86 3.49a2.1 2.1 0 1 1 2.97 2.97L7.5 18.79 3 20l1.21-4.5L16.86 3.49Z" />,
+  x: <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />,
+}
+export function BotonIcono({ icono, etiqueta, onClick, disabled }: { icono: keyof typeof ICONOS; etiqueta: string; onClick: () => void; disabled?: boolean }) {
+  const color = icono === 'x' ? 'text-red-600 hover:bg-red-50' : 'text-brand-600 hover:bg-brand-50'
+  return (
+    <button type="button" title={etiqueta} aria-label={etiqueta} disabled={disabled} onClick={onClick}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-md ${color} disabled:cursor-not-allowed disabled:opacity-40`}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4" aria-hidden="true">{ICONOS[icono]}</svg>
+    </button>
+  )
+}

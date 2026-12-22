@@ -120,7 +120,7 @@ export function RegistroPage() {
         )}
         <Campo label="Correo electrónico"><input className={inputCls} type="email" required value={f.correo} onChange={set('correo')} /></Campo>
         <Campo label="Teléfono"><input className={inputCls} value={f.telefono} onChange={set('telefono')} /></Campo>
-        <Campo label="Carrera (programa educativo)">
+        <Campo label="Programa Educativo">
           <select className={inputCls} required value={f.id_programa} onChange={(e) => {
             const prog = programas.find((p) => String(p.id) === e.target.value)
             setF({ ...f, id_programa: e.target.value, cuatrimestre_actual: ajustarCuatrimestre(prog, f.cuatrimestre_actual) })
