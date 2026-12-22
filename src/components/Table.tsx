@@ -11,9 +11,11 @@ interface TableProps<T> {
   rows: T[]
   rowKey: (row: T) => string
   emptyMessage?: string
+  // Si se da, toda la fila es clicable (los controles dentro de la fila deben detener la propagación)
+  onRowClick?: (row: T) => void
 }
 
-export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.' }: TableProps<T>) {
+export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.', onRowClick }: TableProps<T>) {
   if (rows.length === 0) {
     return <p className="py-8 text-center text-sm text-slate-500">{emptyMessage}</p>
   }
@@ -32,7 +34,7 @@ export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="hover:bg-slate-50">
+            <tr key={rowKey(row)} className={`hover:bg-slate-50 ${onRowClick ? 'cursor-pointer' : ''}`} onClick={onRowClick ? () => onRowClick(row) : undefined}>
               {columns.map((col) => (
                 <td key={col.header} className={`py-3 pr-4 align-top ${col.className ?? ''}`}>
                   {col.render(row)}

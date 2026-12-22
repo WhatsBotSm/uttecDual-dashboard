@@ -13,6 +13,18 @@ export function Campo({ label, children, ayuda }: { label: string; children: Rea
   )
 }
 
+// Ícono «?» que muestra una explicación al pasar el mouse o al enfocarlo con el teclado (o tocarlo en el celular).
+export function Ayuda({ texto }: { texto: string }) {
+  return (
+    <span className="group relative inline-flex align-middle">
+      <button type="button" aria-label={texto} className="flex h-4 w-4 items-center justify-center rounded-full border border-slate-400 text-[10px] font-semibold leading-none text-slate-500 hover:border-brand-600 hover:text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-300">?</button>
+      <span role="tooltip" className="pointer-events-none invisible absolute bottom-full left-1/2 z-20 mb-2 w-64 -translate-x-1/2 rounded-md bg-slate-800 px-3 py-2 text-xs font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+        {texto}
+      </span>
+    </span>
+  )
+}
+
 export function Alerta({ tipo = 'error', children }: { tipo?: 'error' | 'ok' | 'info' | 'aviso'; children: ReactNode }) {
   const cls = {
     error: 'border-red-200 bg-red-50 text-red-700',

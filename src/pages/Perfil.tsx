@@ -1,32 +1,84 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
-import { Alerta, Campo, Titulo, inputCls } from '../components/ui'
+import { ajustarCuatrimestre, etiquetaPrograma, SelectCuatrimestre } from '../components/PerfilAcademico'
+import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import { api, mensajeError } from '../lib/api'
+import { api, ApiError, mensajeError } from '../lib/api'
+import type { PerfilAlumno, ProgramaOpt } from '../lib/types'
+
+type Msg = { tipo: 'ok' | 'error'; texto: string } | null
+
+function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
+      <dd className="mt-0.5 text-sm text-slate-900">{children || '—'}</dd>
+    </div>
+  )
+}
 
 export function PerfilPage() {
   const { usuario, refrescar } = useAuth()
-  const [correo, setCorreo] = useState(usuario?.correo ?? '')
-  const [telefono, setTelefono] = useState(usuario?.telefono ?? '')
-  const [nombre, setNombre] = useState(usuario?.nombre_pila ?? '')
-  const [ap, setAp] = useState(usuario?.apellido_paterno ?? '')
-  const [am, setAm] = useState(usuario?.apellido_materno ?? '')
-  const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
+  const esAlumno = usuario?.rol === 'ALUMNO'
+  // Perfil académico del alumno (academy). null si aún no lo tiene.
+  const academico = useCarga(async () => {
+    if (!esAlumno) return null
+    return api.get<PerfilAlumno>('/alumno/perfil').catch((e) => {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    })
+  }, [esAlumno])
+  const progs = useCarga(async () => (esAlumno ? api.get<ProgramaOpt[]>('/auth/programas') : []), [esAlumno])
+
+  const [editando, setEditando] = useState(false)
+  const [f, setF] = useState({ correo: '', telefono: '', nombre: '', ap: '', am: '', id_programa: '', cuatrimestre: '' })
+  const [guardando, setGuardando] = useState(false)
+  const [msg, setMsg] = useState<Msg>(null)
   const [pw, setPw] = useState({ actual: '', nueva: '' })
-  const [msgPw, setMsgPw] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
+  const [msgPw, setMsgPw] = useState<Msg>(null)
   if (!usuario) return null
 
+  const a = academico.datos
+  const programaElegido = progs.datos?.find((p) => String(p.id) === f.id_programa)
+
+  const empezarEdicion = () => {
+    setF({
+      correo: usuario.correo,
+      telefono: usuario.telefono ?? '',
+      nombre: usuario.nombre_pila ?? '',
+      ap: usuario.apellido_paterno ?? '',
+      am: usuario.apellido_materno ?? '',
+      id_programa: a ? String(a.id_cat_programa_educativo) : '',
+      cuatrimestre: a?.cuatrimestre_actual ? String(a.cuatrimestre_actual) : '',
+    })
+    setMsg(null)
+    setEditando(true)
+  }
+
+  // Datos personales en personal; carrera y cuatrimestre en academy (solo si cambiaron).
   const guardar = async (e: FormEvent) => {
     e.preventDefault()
+    setMsg(null)
+    setGuardando(true)
     try {
-      await api.put('/auth/me', { correo, telefono, ...(usuario.datos_de_universidad ? {} : { nombre, apellido_paterno: ap, apellido_materno: am }) })
+      await api.put('/auth/me', {
+        correo: f.correo, telefono: f.telefono,
+        ...(usuario.datos_de_universidad ? {} : { nombre: f.nombre, apellido_paterno: f.ap, apellido_materno: f.am }),
+      })
+      if (a && (String(a.id_cat_programa_educativo) !== f.id_programa || String(a.cuatrimestre_actual ?? '') !== f.cuatrimestre)) {
+        academico.setDatos(await api.put<PerfilAlumno>('/alumno/perfil', { id_programa: Number(f.id_programa), cuatrimestre_actual: Number(f.cuatrimestre) }))
+      }
       await refrescar()
-      setMsg({ tipo: 'ok', texto: 'Datos actualizados.' })
+      setEditando(false)
+      setMsg({ tipo: 'ok', texto: 'Tu información se actualizó.' })
     } catch (err) {
       setMsg({ tipo: 'error', texto: mensajeError(err) })
+    } finally {
+      setGuardando(false)
     }
   }
+
   const cambiarPw = async (e: FormEvent) => {
     e.preventDefault()
     try {
@@ -41,30 +93,75 @@ export function PerfilPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <Titulo>Mi perfil</Titulo>
-      <Card title="Datos personales">
-        <form onSubmit={guardar} className="space-y-3">
-          {usuario.datos_de_universidad ? (
-            <>
-              <Campo label="Nombre completo" ayuda="Se obtiene de los servicios de la Universidad; no se edita aquí.">
-                <input className={inputCls} value={usuario.nombre} disabled />
-              </Campo>
-              <Campo label="Identificador (matrícula / clave)"><input className={inputCls} value={usuario.id_externo ?? ''} disabled /></Campo>
-            </>
-          ) : (
-            <>
-              <Campo label="Nombre(s)"><input className={inputCls} value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>
-              <div className="grid grid-cols-2 gap-3">
-                <Campo label="Apellido paterno"><input className={inputCls} value={ap} onChange={(e) => setAp(e.target.value)} /></Campo>
-                <Campo label="Apellido materno"><input className={inputCls} value={am} onChange={(e) => setAm(e.target.value)} /></Campo>
+      {msg && !editando && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
+
+      {!editando ? (
+        <Card title="Mi información" actions={<Button variant="secondary" onClick={empezarEdicion} disabled={academico.cargando}>Modificar mi información</Button>}>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <Dato etiqueta="Nombre completo">{usuario.nombre}</Dato>
+            <Dato etiqueta={esAlumno ? 'Matrícula' : 'Identificador'}>{usuario.id_externo}</Dato>
+            <Dato etiqueta="Correo electrónico (usuario)">{usuario.correo}</Dato>
+            <Dato etiqueta="Teléfono">{usuario.telefono}</Dato>
+            {esAlumno && (academico.cargando ? <Cargando /> : a ? (
+              <>
+                <Dato etiqueta="Carrera (programa educativo)">{`${a.nombre_carrera}${a.version ? ` (plan ${a.version})` : ''}`}</Dato>
+                <Dato etiqueta="Cuatrimestre actual">{a.cuatrimestre_actual ? `${a.cuatrimestre_actual}º cuatrimestre` : null}</Dato>
+                {a.division && <Dato etiqueta="División">{a.division}</Dato>}
+              </>
+            ) : (
+              <div className="sm:col-span-2"><Alerta tipo="aviso">Aún no tienes perfil académico. Complétalo desde el panel principal.</Alerta></div>
+            ))}
+          </dl>
+          {academico.error && <div className="mt-3"><Alerta>{academico.error}</Alerta></div>}
+        </Card>
+      ) : (
+        <Card title="Modificar mi información">
+          <form onSubmit={guardar} className="space-y-3">
+            {usuario.datos_de_universidad ? (
+              <>
+                <Campo label="Nombre completo" ayuda="Se obtiene de los servicios de la Universidad; no se edita aquí.">
+                  <input className={inputCls} value={usuario.nombre} disabled />
+                </Campo>
+                <Campo label={esAlumno ? 'Matrícula' : 'Identificador (matrícula / clave)'}><input className={inputCls} value={usuario.id_externo ?? ''} disabled /></Campo>
+              </>
+            ) : (
+              <>
+                <Campo label="Nombre(s)"><input className={inputCls} required value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></Campo>
+                <div className="grid grid-cols-2 gap-3">
+                  <Campo label="Apellido paterno"><input className={inputCls} required value={f.ap} onChange={(e) => setF({ ...f, ap: e.target.value })} /></Campo>
+                  <Campo label="Apellido materno"><input className={inputCls} value={f.am} onChange={(e) => setF({ ...f, am: e.target.value })} /></Campo>
+                </div>
+              </>
+            )}
+            <Campo label="Correo electrónico (usuario)" ayuda="Es también tu usuario para iniciar sesión.">
+              <input className={inputCls} type="email" required value={f.correo} onChange={(e) => setF({ ...f, correo: e.target.value })} />
+            </Campo>
+            <Campo label="Teléfono"><input className={inputCls} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Campo>
+            {a && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Campo label="Carrera (programa educativo)" ayuda={a.asignado ? 'No se puede cambiar mientras tengas una estancia activa.' : undefined}>
+                  <select className={inputCls} required disabled={a.asignado} value={f.id_programa} onChange={(e) => {
+                    const prog = progs.datos?.find((p) => String(p.id) === e.target.value)
+                    setF({ ...f, id_programa: e.target.value, cuatrimestre: ajustarCuatrimestre(prog, f.cuatrimestre) })
+                  }}>
+                    <option value="">Selecciona…</option>
+                    {progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}
+                  </select>
+                </Campo>
+                <Campo label="Cuatrimestre actual" ayuda="Plan 2020: del 6º al 8º. Plan 2024: del 3º al 8º.">
+                  <SelectCuatrimestre programa={programaElegido} value={f.cuatrimestre} onChange={(v) => setF({ ...f, cuatrimestre: v })} />
+                </Campo>
               </div>
-            </>
-          )}
-          <Campo label="Correo electrónico (usuario)"><input className={inputCls} type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} /></Campo>
-          <Campo label="Teléfono"><input className={inputCls} value={telefono} onChange={(e) => setTelefono(e.target.value)} /></Campo>
-          {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
-          <Button type="submit">Guardar cambios</Button>
-        </form>
-      </Card>
+            )}
+            {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
+            <div className="flex gap-2">
+              <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button>
+              <Button type="button" variant="ghost" disabled={guardando} onClick={() => { setEditando(false); setMsg(null) }}>Cancelar</Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
       <Card title="Cambiar contraseña">
         <form onSubmit={cambiarPw} className="space-y-3">
           <Campo label="Contraseña actual"><input className={inputCls} type="password" required value={pw.actual} onChange={(e) => setPw({ ...pw, actual: e.target.value })} autoComplete="current-password" /></Campo>

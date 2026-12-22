@@ -4,8 +4,10 @@ import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Table } from '../../components/Table'
-import { Alerta, Cargando, Titulo, fechaCorta, useCarga } from '../../components/ui'
-import { CompletarPerfilAlumno } from '../../components/PerfilAcademico'
+import { Alerta, Ayuda, Cargando, Titulo, fechaCorta, useCarga } from '../../components/ui'
+import { borrarPerfilPendiente, CompletarPerfilAlumno, leerPerfilPendiente } from '../../components/PerfilAcademico'
+import { Modal } from '../../components/Modal'
+import { useAuth } from '../../context/AuthContext'
 import { api, ApiError, mensajeError } from '../../lib/api'
 import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import type { AsignacionResumen, DetalleAsignacion, FormatoItem, PerfilAlumno } from '../../lib/types'
@@ -21,16 +23,33 @@ interface Dash {
 
 const etiquetaFormato = (f: FormatoItem) => `${nombreFormato(f.clave)}${f.parcial ? ` · Parcial ${f.parcial}` : ''}`
 
-// Sin perfil académico (404) se pide completarlo antes de mostrar el panel.
+// Sin perfil académico (404): si la carrera y el cuatrimestre se capturaron en el registro pero no se
+// guardaron, se reintenta con ellos sin preguntar. Solo si eso también falla se muestra el formulario,
+// precargado y con el motivo.
 export function AlumnoDashboardPage() {
-  const perfil = useCarga(() =>
-    api.get<PerfilAlumno>('/alumno/perfil').catch((e) => {
-      if (e instanceof ApiError && e.status === 404) return null
-      throw e
-    }))
+  const { usuario } = useAuth()
+  const [errorReintento, setErrorReintento] = useState<string | null>(null)
+  const pendiente = usuario ? leerPerfilPendiente(usuario.id_cat_user) : null
+  const perfil = useCarga(async () => {
+    try {
+      return await api.get<PerfilAlumno>('/alumno/perfil')
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) throw e
+    }
+    const p = usuario ? leerPerfilPendiente(usuario.id_cat_user) : null
+    if (!p) return null
+    try {
+      const creado = await api.post<PerfilAlumno>('/alumno/perfil', { id_programa: p.id_programa, cuatrimestre_actual: p.cuatrimestre_actual })
+      borrarPerfilPendiente()
+      return creado
+    } catch (e) {
+      setErrorReintento(mensajeError(e))
+      return null
+    }
+  })
   if (perfil.cargando) return <Cargando />
   if (perfil.error) return <Alerta>{perfil.error}</Alerta>
-  if (!perfil.datos) return <div className="space-y-6"><Titulo>Panel principal</Titulo><CompletarPerfilAlumno onListo={perfil.recargar} /></div>
+  if (!perfil.datos) return <div className="space-y-6"><Titulo>Panel principal</Titulo><CompletarPerfilAlumno onListo={perfil.recargar} inicial={pendiente} errorInicial={errorReintento} /></div>
   return <PanelAlumno />
 }
 
@@ -79,6 +98,7 @@ interface CatEmpresa {
   cupo_actual: number
   iniciativas: { id_iniciativa_empresa: number; nombre_proyecto: string; descripcion: string | null; cupo_disponible: number }[]
 }
+const AYUDA_INICIATIVA = 'Una iniciativa es un proyecto concreto de la unidad económica en el que harías tu estancia. Si eliges «Cualquier iniciativa» no indicas preferencia: tu solicitud llega a la unidad económica y ella, junto con el Enlace de Educación Dual, decide en cuál de sus proyectos con cupo te integras.'
 interface Solic { id_solicitud: number; empresa: string; nombre_proyecto: string | null; estatus: string; fecha_solicitud: string }
 
 export function AlumnoCatalogoPage() {
@@ -96,8 +116,20 @@ export function AlumnoCatalogoPage() {
       sol.recargar()
     } catch (err) { setMsg({ tipo: 'error', texto: mensajeError(err) }) }
   }
-  const cancelar = async (id: number) => {
-    try { await api.del(`/alumno/solicitudes/${id}`); sol.recargar() } catch (err) { setMsg({ tipo: 'error', texto: mensajeError(err) }) }
+  const [porCancelar, setPorCancelar] = useState<Solic | null>(null)
+  const [cancelando, setCancelando] = useState(false)
+  const cancelar = async () => {
+    if (!porCancelar) return
+    setMsg(null)
+    setCancelando(true)
+    try {
+      await api.del(`/alumno/solicitudes/${porCancelar.id_solicitud}`)
+      setMsg({ tipo: 'ok', texto: `Cancelaste tu solicitud con ${porCancelar.empresa}.` })
+      sol.recargar()
+    } catch (err) { setMsg({ tipo: 'error', texto: mensajeError(err) }) } finally {
+      setCancelando(false)
+      setPorCancelar(null)
+    }
   }
   if (cat.cargando) return <Cargando />
   return (
@@ -111,10 +143,16 @@ export function AlumnoCatalogoPage() {
             <p className="text-sm text-slate-600">{e.direccion ?? '—'}</p>
             <p className="mt-1 text-xs text-slate-500">Horario: {e.horarios ?? '—'} · Apoyos: {e.apoyos ?? '—'} {e.monto ? `· Monto: $${e.monto}` : ''}</p>
             {e.iniciativas.length > 0 && (
-              <select className="mt-3 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={ini[e.id_empresa] ?? ''} onChange={(ev) => setIni({ ...ini, [e.id_empresa]: ev.target.value })}>
-                <option value="">Cualquier iniciativa</option>
-                {e.iniciativas.map((i) => <option key={i.id_iniciativa_empresa} value={i.id_iniciativa_empresa}>{i.nombre_proyecto} (cupo {i.cupo_disponible})</option>)}
-              </select>
+              <div className="mt-3">
+                <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                  Iniciativa (proyecto) <Ayuda texto={AYUDA_INICIATIVA} />
+                </label>
+                <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={ini[e.id_empresa] ?? ''} onChange={(ev) => setIni({ ...ini, [e.id_empresa]: ev.target.value })}>
+                  <option value="">Cualquier iniciativa</option>
+                  {e.iniciativas.map((i) => <option key={i.id_iniciativa_empresa} value={i.id_iniciativa_empresa}>{i.nombre_proyecto} (cupo {i.cupo_disponible})</option>)}
+                </select>
+                {!ini[e.id_empresa] && <p className="mt-1 text-xs text-slate-500">Sin preferencia: la unidad económica y el Enlace te asignarán al proyecto con lugar disponible.</p>}
+              </div>
             )}
             <Button className="mt-3" disabled={e.cupo_actual <= 0 || !!abierta} onClick={() => solicitar(e)}>Enviar solicitud de interés</Button>
           </Card>
@@ -124,9 +162,16 @@ export function AlumnoCatalogoPage() {
         <Table rows={sol.datos ?? []} rowKey={(s) => String(s.id_solicitud)} emptyMessage="Aún no has enviado solicitudes." columns={[
           { header: 'Unidad económica', render: (s) => s.empresa }, { header: 'Iniciativa', render: (s) => s.nombre_proyecto ?? '—' },
           { header: 'Fecha', render: (s) => fechaCorta(s.fecha_solicitud) }, { header: 'Estatus', render: (s) => <Badge>{s.estatus}</Badge> },
-          { header: '', render: (s) => (['PENDIENTE', 'EN_PROCESO'].includes(s.estatus) ? <button type="button" className="text-red-600 hover:underline" onClick={() => cancelar(s.id_solicitud)}>Cancelar</button> : null) },
+          { header: '', render: (s) => (['PENDIENTE', 'EN_PROCESO'].includes(s.estatus) ? <button type="button" className="text-red-600 hover:underline" onClick={() => setPorCancelar(s)}>Cancelar</button> : null) },
         ]} />
       </Card>
+      <Modal open={!!porCancelar} title="Cancelar solicitud de interés" onClose={() => !cancelando && setPorCancelar(null)} footer={<>
+        <Button variant="ghost" disabled={cancelando} onClick={() => setPorCancelar(null)}>No, conservarla</Button>
+        <Button variant="danger" disabled={cancelando} onClick={cancelar}>{cancelando ? 'Cancelando…' : 'Sí, cancelar solicitud'}</Button>
+      </>}>
+        <p className="text-sm text-slate-700">¿Seguro que deseas cancelar tu solicitud de interés con <strong>{porCancelar?.empresa}</strong>{porCancelar?.nombre_proyecto ? <> para la iniciativa <strong>{porCancelar.nombre_proyecto}</strong></> : null}?</p>
+        <p className="mt-2 text-sm text-slate-500">Si cambias de opinión, tendrás que enviar una nueva solicitud.</p>
+      </Modal>
     </div>
   )
 }
