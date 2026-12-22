@@ -139,13 +139,13 @@ export function PerfilPage() {
             <Campo label="Teléfono"><input className={inputCls} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Campo>
             {a && (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Campo label="Carrera (programa educativo)" ayuda={a.asignado ? 'No se puede cambiar mientras tengas una estancia activa.' : undefined}>
+                <Campo label="Carrera (programa educativo)" ayuda={a.asignado ? 'No se puede cambiar mientras tengas una estancia activa.' : `Solo carreras de tu plan ${a.version ?? ''}. Para cambiar de plan acude con el Enlace de Educación Dual.`}>
                   <select className={inputCls} required disabled={a.asignado} value={f.id_programa} onChange={(e) => {
                     const prog = progs.datos?.find((p) => String(p.id) === e.target.value)
                     setF({ ...f, id_programa: e.target.value, cuatrimestre: ajustarCuatrimestre(prog, f.cuatrimestre) })
                   }}>
                     <option value="">Selecciona…</option>
-                    {progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}
+                    {progs.datos?.filter((p) => String(p.version ?? '') === String(a.version ?? '')).map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}
                   </select>
                 </Campo>
                 <Campo label="Cuatrimestre actual" ayuda="Plan 2020: del 6º al 8º. Plan 2024: del 3º al 8º.">
