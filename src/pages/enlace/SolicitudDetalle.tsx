@@ -5,7 +5,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
-import { Alerta, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
+import { Alerta, BotonIcono, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
 import { ajustarCuatrimestre, etiquetaPrograma, SelectCuatrimestre } from '../../components/PerfilAcademico'
 import type { PerfilAlumno, ProgramaOpt } from '../../lib/types'
@@ -75,6 +75,7 @@ export function EnlaceSolicitudDetallePage() {
 
   const actualizarEvaluaciones = (e: Evaluaciones) => det.setDatos({ ...d, ...e })
   const programaCambio = progs.datos?.find((p) => String(p.id) === cambio?.id_programa)
+  const hayCambio = !!cambio && (cambio.id_programa !== String(a.id_cat_programa_educativo) || cambio.cuatrimestre !== String(a.cuatrimestre_actual ?? ''))
 
   const guardarCambio = async () => {
     if (!cambio) return
@@ -83,7 +84,7 @@ export function EnlaceSolicitudDetallePage() {
     try {
       await api.put(`/enlace/alumnos/${s.id_alumno}/programa`, { id_programa: Number(cambio.id_programa), cuatrimestre_actual: Number(cambio.cuatrimestre), razon: cambio.razon })
       setCambio(null)
-      setMsg({ tipo: 'ok', texto: 'Programa del alumno actualizado; el cambio quedó registrado con su razón.' })
+      setMsg({ tipo: 'ok', texto: 'Datos del alumno actualizados; el cambio quedó registrado con su comentario.' })
       det.recargar() // la escala de calificación puede cambiar con el plan
     } catch (e) { setErrModal(mensajeError(e)) } finally { setGuardando(false) }
   }
@@ -147,15 +148,15 @@ export function EnlaceSolicitudDetallePage() {
       </Alerta>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Datos del alumno" actions={<Button variant="secondary" disabled={a.asignado} title={a.asignado ? 'El alumno tiene una estancia activa' : undefined} onClick={() => { setErrModal(null); setCambio({ id_programa: String(a.id_cat_programa_educativo), cuatrimestre: a.cuatrimestre_actual ? String(a.cuatrimestre_actual) : '', razon: '' }) }}>Cambiar carrera / plan</Button>}>
+        <Card title="Datos del alumno" actions={<BotonIcono icono="lapiz" etiqueta={a.asignado ? 'No se puede modificar: el alumno tiene una estancia activa' : 'Modificar datos del alumno'} disabled={a.asignado} onClick={() => { setErrModal(null); setCambio({ id_programa: String(a.id_cat_programa_educativo), cuatrimestre: a.cuatrimestre_actual ? String(a.cuatrimestre_actual) : '', razon: '' }) }} />}>
           <dl className="grid gap-4 sm:grid-cols-2">
             <Dato etiqueta="Nombre completo">{a.persona?.nombre_completo}</Dato>
             <Dato etiqueta="Matrícula">{a.matricula}</Dato>
             <Dato etiqueta="Correo electrónico">{a.persona?.correo && <a href={`mailto:${a.persona.correo}`} className="text-brand-600 hover:underline">{a.persona.correo}</a>}</Dato>
             <Dato etiqueta="Teléfono">{a.persona?.telefono}</Dato>
-            <Dato etiqueta="Carrera (programa educativo)">{a.nombre_carrera}</Dato>
+            <Dato etiqueta="Programa Educativo">{a.nombre_carrera}</Dato>
             <Dato etiqueta="Plan de estudios">{a.version}</Dato>
-            <Dato etiqueta="División">{a.division}</Dato>
+            <Dato etiqueta="División Académica">{a.division}</Dato>
             <Dato etiqueta="Cuatrimestre actual">{a.cuatrimestre_actual ? `${a.cuatrimestre_actual}º` : null}</Dato>
             <Dato etiqueta="Estatus del alumno">{a.estatus && <Badge>{a.estatus}</Badge>}</Dato>
             <Dato etiqueta="Estancia">{a.asignado ? <Badge tone="green">CON ASIGNACIÓN ACTIVA</Badge> : <Badge tone="slate">SIN ASIGNAR</Badge>}</Dato>
@@ -193,24 +194,31 @@ export function EnlaceSolicitudDetallePage() {
           { header: 'Observaciones', className: 'whitespace-normal max-w-xs', render: (e) => e.observaciones ?? '—' },
           { header: 'Registro', render: (e) => fechaCorta(e.fecha_registro) },
           { header: '', render: (e) => (
-            <span className="flex gap-3">
-              <button type="button" className="text-brand-600 hover:underline" disabled={!d.escala.length} onClick={() => {
+            e.calificacion ? (
+              <span className="flex gap-1">
+                <BotonIcono icono="lapiz" etiqueta="Modificar calificación" disabled={!d.escala.length} onClick={() => {
+                  setErrModal(null)
+                  setEditar({ ev: e, codigo: d.escala.some((n) => n.codigo === e.calificacion?.codigo) ? e.calificacion!.codigo : '', observaciones: e.observaciones ?? '' })
+                }} />
+                <BotonIcono icono="x" etiqueta="Quitar calificación" onClick={() => setQuitar(e)} />
+              </span>
+            ) : (
+              <button type="button" className="text-brand-600 hover:underline disabled:opacity-40" disabled={!d.escala.length} onClick={() => {
                 setErrModal(null)
-                setEditar({ ev: e, codigo: e.calificacion && d.escala.some((n) => n.codigo === e.calificacion?.codigo) ? e.calificacion.codigo : '', observaciones: e.observaciones ?? '' })
-              }}>{e.calificacion ? 'Modificar' : 'Registrar calificación'}</button>
-              {e.calificacion && <button type="button" className="text-red-600 hover:underline" onClick={() => setQuitar(e)}>Quitar</button>}
-            </span>
+                setEditar({ ev: e, codigo: '', observaciones: '' })
+              }}>Registrar calificación</button>
+            )
           ) },
         ]} />
       </Card>
 
       {d.cambios_programa.length > 0 && (
-        <Card title="Cambios de carrera / plan" subtitle="Registrados por el Enlace de Educación Dual">
+        <Card title="Cambios de datos del alumno" subtitle="Programa educativo, plan y cuatrimestre, registrados por el Enlace de Educación Dual">
           <Table rows={d.cambios_programa} rowKey={(c) => String(c.id_bitacora_cambio_programa)} columns={[
             { header: 'Fecha', render: (c) => fechaCorta(c.fecha) },
             { header: 'Antes', render: (c) => `${c.carrera_anterior} (plan ${c.version_anterior ?? '—'}) · ${c.cuatrimestre_anterior ?? '—'}º` },
             { header: 'Después', render: (c) => `${c.carrera_nueva} (plan ${c.version_nueva ?? '—'}) · ${c.cuatrimestre_nuevo}º` },
-            { header: 'Razón', className: 'whitespace-normal max-w-sm', render: (c) => c.razon },
+            { header: 'Comentario', className: 'whitespace-normal max-w-sm', render: (c) => c.razon },
           ]} />
         </Card>
       )}
@@ -245,14 +253,14 @@ export function EnlaceSolicitudDetallePage() {
         )}
       </Modal>
 
-      <Modal open={!!cambio} title="Cambiar carrera / plan del alumno" onClose={() => !guardando && setCambio(null)} footer={<>
+      <Modal open={!!cambio} title="Modificar datos del alumno" onClose={() => !guardando && setCambio(null)} footer={<>
         <Button variant="ghost" disabled={guardando} onClick={() => setCambio(null)}>Cancelar</Button>
-        <Button disabled={guardando || !cambio?.id_programa || !cambio?.cuatrimestre || (cambio?.razon.trim().length ?? 0) < 10} onClick={guardarCambio}>{guardando ? 'Guardando…' : 'Guardar cambio'}</Button>
+        <Button disabled={guardando || !hayCambio || !cambio?.id_programa || !cambio?.cuatrimestre || (cambio?.razon.trim().length ?? 0) < 10} onClick={guardarCambio}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button>
       </>}>
         {cambio && (
           <div className="space-y-3">
-            <p className="text-sm text-slate-600">Actual: {a.nombre_carrera} (plan {a.version ?? '—'}) · {a.cuatrimestre_actual ?? '—'}º cuatrimestre. El alumno no puede cambiar su plan; el cambio queda registrado con la razón.</p>
-            <Campo label="Carrera (programa educativo)">
+            <p className="text-sm text-slate-600">Actual: {a.nombre_carrera} (plan {a.version ?? '—'}) · {a.cuatrimestre_actual ?? '—'}º cuatrimestre. Puedes cambiar el programa educativo, el plan o el cuatrimestre; el cambio queda registrado con tu comentario.</p>
+            <Campo label="Programa Educativo">
               <select className={inputCls} value={cambio.id_programa} onChange={(e) => setCambio({ ...cambio, id_programa: e.target.value, cuatrimestre: ajustarCuatrimestre(progs.datos?.find((p) => String(p.id) === e.target.value), cambio.cuatrimestre) })}>
                 <option value="">Selecciona…</option>
                 {progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}
@@ -261,7 +269,7 @@ export function EnlaceSolicitudDetallePage() {
             <Campo label="Cuatrimestre actual" ayuda="Plan 2020: del 6º al 8º. Plan 2024: del 3º al 8º.">
               <SelectCuatrimestre programa={programaCambio} value={cambio.cuatrimestre} onChange={(v) => setCambio({ ...cambio, cuatrimestre: v })} />
             </Campo>
-            <Campo label="Razón del cambio" ayuda="Obligatoria, mínimo 10 caracteres. Queda en el historial del alumno.">
+            <Campo label="Comentario: ¿por qué se hace el cambio?" ayuda="Obligatorio, mínimo 10 caracteres. Queda en el historial del alumno.">
               <textarea className={inputCls} rows={3} maxLength={2000} value={cambio.razon} onChange={(e) => setCambio({ ...cambio, razon: e.target.value })} />
             </Campo>
             {programaCambio && programaCambio.version !== a.version && <Alerta tipo="aviso">Cambia el plan de {a.version ?? '—'} a {programaCambio.version ?? '—'}: las evaluaciones de ingreso ya registradas se conservan, y las siguientes se califican con la escala del plan nuevo.</Alerta>}

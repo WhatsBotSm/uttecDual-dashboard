@@ -129,7 +129,7 @@ function FormatoK({ d }: { d: Imprimible }) {
       </section>
       <Barra>Cumplimiento de normatividad de la UE</Barra>
       <Caja>La Unidad Económica dará a conocer la normatividad aplicable en el desarrollo de las actividades descritas en el Plan de Formación a efecto de ser atendida por el estudiante.</Caja>
-      <Firmas items={[[d.asignacion.mentor_ue?.nombre_completo ?? '', 'Mentor(a) de la Unidad Económica'], ['', 'Responsable de la Unidad Económica'], [d.asignacion.mentor_academico?.nombre_completo ?? '', 'Mentor(a) Académico'], ['', 'Director(a) de la División']]} />
+      <Firmas items={[[d.asignacion.mentor_ue?.nombre_completo ?? '', 'Mentor(a) de la Unidad Económica'], ['', 'Responsable de la Unidad Económica'], [d.asignacion.mentor_academico?.nombre_completo ?? '', 'Mentor(a) Académico'], ['', 'Director(a) de la División Académica']]} />
     </Hoja>
   )
 }
