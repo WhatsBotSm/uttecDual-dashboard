@@ -5,7 +5,7 @@ import { Card } from '../../components/Card'
 import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
 import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../../components/ui'
-import { etiquetaPrograma } from '../../components/PerfilAcademico'
+import { ajustarCuatrimestre, etiquetaPrograma, SelectCuatrimestre } from '../../components/PerfilAcademico'
 import { api, mensajeError } from '../../lib/api'
 import type { PerfilAlumno, ProgramaOpt, Rol } from '../../lib/types'
 
@@ -31,6 +31,7 @@ export function EnlacePersonasPage() {
   const [perfilDe, setPerfilDe] = useState<{ id_persona: number; nombre: string; id_programa: string; cuatrimestre_actual: string } | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  const programaDe = (id: string | undefined) => progs.datos?.find((p) => String(p.id) === id)
 
   // Un alumno se da de alta en dos pasos: la cuenta en personal y el perfil académico en academy.
   const crear = async () => {
@@ -94,8 +95,8 @@ export function EnlacePersonasPage() {
           </div>
           {rol === 'ALUMNO' && (
             <div className="grid grid-cols-2 gap-3">
-              <Campo label="Programa educativo"><select className={inputCls} value={f?.id_programa ?? ''} onChange={set('id_programa')}><option value="">Selecciona…</option>{progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}</select></Campo>
-              <Campo label="Cuatrimestre actual"><input className={inputCls} type="number" value={f?.cuatrimestre_actual ?? ''} onChange={set('cuatrimestre_actual')} /></Campo>
+              <Campo label="Programa educativo"><select className={inputCls} value={f?.id_programa ?? ''} onChange={(e) => setF({ ...f, id_programa: e.target.value, cuatrimestre_actual: ajustarCuatrimestre(programaDe(e.target.value), f?.cuatrimestre_actual ?? '') })}><option value="">Selecciona…</option>{progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}</select></Campo>
+              <Campo label="Cuatrimestre actual"><SelectCuatrimestre required={false} programa={programaDe(f?.id_programa)} value={f?.cuatrimestre_actual ?? ''} onChange={(v) => setF({ ...f, cuatrimestre_actual: v })} /></Campo>
             </div>
           )}
           {rol === 'MENTOR_UE' && <Campo label="Unidad económica"><select className={inputCls} value={f?.id_empresa ?? ''} onChange={set('id_empresa')}><option value="">Selecciona…</option>{emps.datos?.map((e) => <option key={e.id_empresa} value={e.id_empresa}>{e.razon_social}</option>)}</select></Campo>}
@@ -106,8 +107,8 @@ export function EnlacePersonasPage() {
       </Modal>
       <Modal open={!!perfilDe} title={`Perfil académico — ${perfilDe?.nombre ?? ''}`} onClose={() => setPerfilDe(null)} footer={<><Button variant="ghost" onClick={() => setPerfilDe(null)}>Cancelar</Button><Button disabled={!perfilDe?.id_programa || !perfilDe?.cuatrimestre_actual} onClick={guardarPerfil}>Guardar</Button></>}>
         <div className="grid grid-cols-2 gap-3">
-          <Campo label="Programa educativo"><select className={inputCls} value={perfilDe?.id_programa ?? ''} onChange={(e) => perfilDe && setPerfilDe({ ...perfilDe, id_programa: e.target.value })}><option value="">Selecciona…</option>{progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}</select></Campo>
-          <Campo label="Cuatrimestre actual"><input className={inputCls} type="number" min={1} max={11} value={perfilDe?.cuatrimestre_actual ?? ''} onChange={(e) => perfilDe && setPerfilDe({ ...perfilDe, cuatrimestre_actual: e.target.value })} /></Campo>
+          <Campo label="Programa educativo"><select className={inputCls} value={perfilDe?.id_programa ?? ''} onChange={(e) => perfilDe && setPerfilDe({ ...perfilDe, id_programa: e.target.value, cuatrimestre_actual: ajustarCuatrimestre(programaDe(e.target.value), perfilDe.cuatrimestre_actual) })}><option value="">Selecciona…</option>{progs.datos?.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}</select></Campo>
+          <Campo label="Cuatrimestre actual"><SelectCuatrimestre programa={programaDe(perfilDe?.id_programa)} value={perfilDe?.cuatrimestre_actual ?? ''} onChange={(v) => perfilDe && setPerfilDe({ ...perfilDe, cuatrimestre_actual: v })} /></Campo>
         </div>
         <p className="mt-2 text-xs text-slate-500">La matrícula se toma de la cuenta.</p>
         {err && <Alerta>{err}</Alerta>}

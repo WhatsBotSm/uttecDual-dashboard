@@ -5,7 +5,7 @@ import { Card } from '../components/Card'
 import { Alerta, Campo, inputCls } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError, mensajeError } from '../lib/api'
-import { etiquetaPrograma } from '../components/PerfilAcademico'
+import { ajustarCuatrimestre, etiquetaPrograma, SelectCuatrimestre } from '../components/PerfilAcademico'
 import type { ProgramaOpt, Rol } from '../lib/types'
 
 export const inicioPorRol: Record<Rol, string> = {
@@ -121,12 +121,17 @@ export function RegistroPage() {
         <Campo label="Correo electrónico"><input className={inputCls} type="email" required value={f.correo} onChange={set('correo')} /></Campo>
         <Campo label="Teléfono"><input className={inputCls} value={f.telefono} onChange={set('telefono')} /></Campo>
         <Campo label="Carrera (programa educativo)">
-          <select className={inputCls} required value={f.id_programa} onChange={set('id_programa')}>
+          <select className={inputCls} required value={f.id_programa} onChange={(e) => {
+            const prog = programas.find((p) => String(p.id) === e.target.value)
+            setF({ ...f, id_programa: e.target.value, cuatrimestre_actual: ajustarCuatrimestre(prog, f.cuatrimestre_actual) })
+          }}>
             <option value="">Selecciona…</option>
             {programas.map((p) => <option key={p.id} value={p.id}>{etiquetaPrograma(p)}</option>)}
           </select>
         </Campo>
-        <Campo label="Cuatrimestre actual"><input className={inputCls} type="number" min={1} max={11} required value={f.cuatrimestre_actual} onChange={set('cuatrimestre_actual')} /></Campo>
+        <Campo label="Cuatrimestre actual" ayuda="Plan 2020: del 6º al 8º. Plan 2024: del 3º al 8º.">
+          <SelectCuatrimestre programa={programas.find((p) => String(p.id) === f.id_programa)} value={f.cuatrimestre_actual} onChange={(v) => setF({ ...f, cuatrimestre_actual: v })} />
+        </Campo>
         <Campo label="Contraseña" ayuda="Mínimo 8 caracteres."><input className={inputCls} type="password" minLength={8} required value={f.password} onChange={set('password')} autoComplete="new-password" /></Campo>
         {error && <Alerta>{error}</Alerta>}
         <Button type="submit" className="w-full" disabled={cargando}>{cargando ? 'Registrando…' : 'Crear cuenta'}</Button>

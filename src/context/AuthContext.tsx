@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api, getToken, setToken } from '../lib/api'
 import type { Usuario } from '../lib/types'
+import { borrarPerfilPendiente, guardarPerfilPendiente } from '../components/PerfilAcademico'
 
 interface AuthValue {
   usuario: Usuario | null
@@ -50,11 +51,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refrescar,
     entrar: async (u, p) => aplicar(await api.post<LoginResp>('/auth/login', { usuario: u, password: p })),
     // La cuenta se crea en personal y el perfil académico en academy. Si el segundo paso falla, la cuenta ya
-    // existe: el panel del alumno pide completar el perfil (no se reintenta el registro).
+    // existe: se guardan la carrera y el cuatrimestre capturados y el panel del alumno los reintenta solo,
+    // sin volver a preguntarlos (no se reintenta el registro).
     registrar: async (datos) => {
       const r = await api.post<LoginResp>('/auth/registro', datos)
       setToken(r.token)
-      await api.post('/alumno/perfil', { id_programa: datos.id_programa, cuatrimestre_actual: datos.cuatrimestre_actual }).catch(() => undefined)
+      const perfil = { id_programa: Number(datos.id_programa), cuatrimestre_actual: Number(datos.cuatrimestre_actual) }
+      try {
+        await api.post('/alumno/perfil', perfil)
+        borrarPerfilPendiente()
+      } catch {
+        guardarPerfilPendiente({ id_cat_user: r.usuario.id_cat_user, ...perfil })
+      }
       setUsuario(r.usuario)
     },
     salir: () => {
