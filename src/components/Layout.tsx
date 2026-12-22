@@ -10,12 +10,16 @@ interface NavItem {
   end?: boolean
 }
 
+// TODO(contrato): el backend llama 'estadia' al módulo de la estancia (usuario.modulos). Renombrar a 'estancia'
+// cuando backend lo cambie; mientras, no tocar este valor.
+const MODULO_ESTANCIA = 'estadia'
+
 // Los módulos visibles salen de cat_user.cat_modulos (backend); aquí solo se asocia cada módulo a su ruta.
 const navPorRol: Record<Rol, NavItem[]> = {
   ALUMNO: [
     { to: '/alumno', label: 'Panel principal', modulo: 'dashboard', end: true },
     { to: '/alumno/catalogo', label: 'Unidades económicas', modulo: 'catalogo' },
-    { to: '/alumno/estadia', label: 'Mi estadía', modulo: 'estadia' },
+    { to: '/alumno/estancia', label: 'Mi estancia', modulo: MODULO_ESTANCIA },
     { to: '/alumno/formatos', label: 'Mis formatos', modulo: 'formatos' },
     { to: '/perfil', label: 'Mi perfil', modulo: 'perfil' },
   ],

@@ -7,6 +7,7 @@ import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
 import { Alerta, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
+import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import type { AsignacionResumen, FormatoItem } from '../../lib/types'
 
 // ---------------- Dashboard ----------------
@@ -45,7 +46,7 @@ export function EnlaceRevisionPage() {
   const { datos, error, cargando } = useCarga(() => api.get<ItemRev[]>(`/revision?estatus=${est}`), [est])
   return (
     <div className="space-y-6">
-      <Titulo sub="Revisa y evalúa los formatos K, L, M, Ñ y O trabajados por los alumnos en la App.">Revisión de formatos</Titulo>
+      <Titulo sub={`Revisa y evalúa los formatos K, L, M, ${ETIQUETA_FORMATO.N} y O trabajados por los alumnos en la App.`}>Revisión de formatos</Titulo>
       <select className="rounded-md border border-slate-300 px-3 py-2 text-sm" value={est} onChange={(e) => setEst(e.target.value)}>
         <option value="EN_REVISION">En revisión</option><option value="RECHAZADO">Rechazados</option><option value="ACEPTADO">Aceptados</option><option value="BORRADOR">Borradores</option>
       </select>
@@ -54,7 +55,7 @@ export function EnlaceRevisionPage() {
         {cargando ? <Cargando /> : (
           <Table rows={datos ?? []} rowKey={(f) => String(f.id_rel)} emptyMessage="No hay formatos con ese estatus." columns={[
             { header: 'Alumno', render: (f) => f.asignacion?.alumno?.nombre_completo ?? '—' },
-            { header: 'Formato', render: (f) => `${f.codigo.replace('FOR-GSE-SAC-01-', 'Formato ')}${f.parcial ? ` · P${f.parcial}` : ''}` },
+            { header: 'Formato', render: (f) => `${nombreFormato(f.clave)}${f.parcial ? ` · P${f.parcial}` : ''}` },
             { header: 'Unidad económica', render: (f) => f.asignacion?.empresa ?? '' },
             { header: 'Enviado', render: (f) => fechaCorta(f.fecha_envio) }, { header: 'Estatus', render: (f) => <Badge>{f.estatus}</Badge> },
             { header: '', render: (f) => <Link to={`/formato/${f.id_rel}`} className="text-brand-600 hover:underline">Abrir y revisar →</Link> },
@@ -98,7 +99,7 @@ export function EnlaceSolicitudesPage() {
 interface SinAsignar { id_alumno: number; matricula: string; cuatrimestre_actual: number; id_cat_programa_educativo: number; nombre_carrera: string; version: string; empresa_solicitada: number | null; alumno: { nombre_completo: string } | null }
 interface EmpresaLite { id_empresa: number; razon_social: string; cupo_actual: number; activo: boolean; iniciativas: { id_iniciativa_empresa: number; nombre_proyecto: string }[] }
 interface MentorLite { id_personal_dual: number; tipo: string; id_empresa: number | null; nombre_completo: string }
-interface AsigLite { id_asignatura: number; clave: string; nombre: string; ubicacion: string | null }
+interface AsigLite { id_asignatura: number; clave: string; nombre: string; ubicacion: string | null; ambito_evaluacion: 'IE' | 'UE' | null }
 
 export function EnlaceAsignacionesPage() {
   const asigs = useCarga(() => api.get<AsignacionResumen[]>('/enlace/asignaciones'))
@@ -124,7 +125,7 @@ export function EnlaceAsignacionesPage() {
     try {
       await api.post('/enlace/asignaciones', { id_alumno: modal?.id_alumno, id_empresa: Number(f.id_empresa), id_iniciativa_empresa: f.id_iniciativa_empresa ? Number(f.id_iniciativa_empresa) : undefined, id_mentor_ue: f.id_mentor_ue ? Number(f.id_mentor_ue) : undefined, id_personal_dual: f.id_personal_dual ? Number(f.id_personal_dual) : undefined, cuatrimestre: Number(f.cuatrimestre), duracion_estancia_dual: Number(f.duracion_estancia_dual), dias_asistencia: f.dias_asistencia, horario: f.horario, ids_asignaturas: f.ids })
       setModal(null)
-      setMsg('Asignación creada: se generaron los formatos K, L, M, O y las 3 evaluaciones (reportes Ñ) del cuatrimestre.')
+      setMsg(`Asignación creada: se generaron los formatos K, L, M, O y las 3 evaluaciones (reportes ${ETIQUETA_FORMATO.N}) del cuatrimestre.`)
       asigs.recargar(); sin.recargar(); emps.recargar()
     } catch (e) { setErr(mensajeError(e)) }
   }
@@ -179,7 +180,7 @@ export function EnlaceAsignacionesPage() {
           <Campo label="Materias de la estancia" ayuda="Se preseleccionan las del cuatrimestre del alumno.">
             <div className="max-h-32 space-y-1 overflow-y-auto rounded-md border border-slate-200 p-2">
               {materias.map((m) => (
-                <label key={m.id_asignatura} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.ids.includes(m.id_asignatura)} onChange={() => setF({ ...f, ids: f.ids.includes(m.id_asignatura) ? f.ids.filter((x) => x !== m.id_asignatura) : [...f.ids, m.id_asignatura] })} />{m.clave} — {m.nombre} <span className="text-xs text-slate-400">({m.ubicacion}º)</span></label>
+                <label key={m.id_asignatura} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.ids.includes(m.id_asignatura)} onChange={() => setF({ ...f, ids: f.ids.includes(m.id_asignatura) ? f.ids.filter((x) => x !== m.id_asignatura) : [...f.ids, m.id_asignatura] })} />{m.clave} — {m.nombre} <span className="text-xs text-slate-400">({m.ubicacion}º · {m.ambito_evaluacion ?? 'sin clasificar'})</span></label>
               ))}
             </div>
           </Campo>

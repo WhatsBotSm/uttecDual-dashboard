@@ -3,11 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
-import { FormatoImprimible } from '../components/FormatoImprimible'
 import { Modal } from '../components/Modal'
+import { VistaPreviaPdf } from '../components/VistaPreviaPdf'
 import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import { api, mensajeError } from '../lib/api'
+import { api, descargar, mensajeError } from '../lib/api'
 import type { Actividad, Imprimible, Puesto } from '../lib/types'
 
 type Contenido = Record<string, unknown>
@@ -209,6 +209,7 @@ export function FormatoPage() {
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [obs, setObs] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [descargando, setDescargando] = useState<'pdf' | 'xlsx' | null>(null)
 
   useEffect(() => { if (d) setC(d.formato.contenido) }, [d])
   if (cargando && !d) return <Cargando />
@@ -229,7 +230,20 @@ export function FormatoPage() {
       <div className="no-print"><button type="button" onClick={() => navigate(-1)} className="text-sm text-brand-600 hover:underline">← Volver</button></div>
       <Titulo
         sub={`${f.codigo}${f.parcial ? ` · Parcial ${f.parcial}` : ''} · ${d.asignacion.alumno?.nombre_completo ?? ''}`}
-        acciones={<Link to={`/formato/${f.id_rel}/imprimir`} target="_blank" className="text-sm font-medium text-brand-600 hover:underline">Imprimir / guardar PDF</Link>}
+        acciones={
+          <span className="no-print flex flex-wrap items-center gap-3">
+            {(['pdf', 'xlsx'] as const).map((t) => (
+              <Button key={t} variant="secondary" disabled={descargando !== null}
+                onClick={async () => {
+                  setDescargando(t); setMsg(null)
+                  try { await descargar(`/formatos/${f.id_rel}/documento?tipo=${t}`, `${f.codigo}.${t}`) } catch (e) { setMsg({ tipo: 'error', texto: mensajeError(e) }) } finally { setDescargando(null) }
+                }}>
+                {descargando === t ? 'Generando…' : t === 'pdf' ? 'Descargar PDF' : 'Descargar Excel'}
+              </Button>
+            ))}
+            <Link to={`/formato/${f.id_rel}/imprimir`} target="_blank" className="text-sm font-medium text-brand-600 hover:underline">Vista de impresión</Link>
+          </span>
+        }
       >{f.nombre}</Titulo>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>Estatus:</span><Badge>{f.estatus}</Badge>
@@ -263,7 +277,7 @@ export function FormatoPage() {
         </Card>
       )}
 
-      <FormatoImprimible data={{ ...d, formato: { ...d.formato, contenido: editable ? c : d.formato.contenido } }} />
+      <VistaPreviaPdf data={d} contenido={editable && !sinContenidoPropio ? c : undefined} />
     </div>
   )
 }
@@ -278,9 +292,9 @@ export function ImprimirFormatoPage() {
     <div className="min-h-screen bg-slate-200 py-6">
       <div className="no-print mx-auto mb-4 flex w-full max-w-[210mm] items-center justify-between px-2">
         <button type="button" onClick={() => navigate(-1)} className="text-sm text-brand-600 hover:underline">← Volver</button>
-        <Button onClick={() => window.print()}>Imprimir / Guardar como PDF</Button>
+        <span className="text-sm text-slate-600">Imprime o guarda con los botones del visor de PDF.</span>
       </div>
-      <FormatoImprimible data={d} />
+      <div className="mx-auto max-w-[230mm] px-2"><VistaPreviaPdf data={d} alto="calc(100vh - 6rem)" /></div>
     </div>
   )
 }

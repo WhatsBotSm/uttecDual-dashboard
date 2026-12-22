@@ -5,8 +5,10 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Table } from '../../components/Table'
 import { Alerta, Cargando, Titulo, fechaCorta, useCarga } from '../../components/ui'
-import { api, mensajeError } from '../../lib/api'
-import type { AsignacionResumen, DetalleAsignacion, FormatoItem } from '../../lib/types'
+import { CompletarPerfilAlumno } from '../../components/PerfilAcademico'
+import { api, ApiError, mensajeError } from '../../lib/api'
+import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
+import type { AsignacionResumen, DetalleAsignacion, FormatoItem, PerfilAlumno } from '../../lib/types'
 
 interface Dash {
   asignacion: AsignacionResumen | null
@@ -17,9 +19,22 @@ interface Dash {
   formatos: FormatoItem[]
 }
 
-const etiquetaFormato = (f: FormatoItem) => `${f.codigo.replace('FOR-GSE-SAC-01-', 'Formato ')}${f.parcial ? ` · Parcial ${f.parcial}` : ''}`
+const etiquetaFormato = (f: FormatoItem) => `${nombreFormato(f.clave)}${f.parcial ? ` · Parcial ${f.parcial}` : ''}`
 
+// Sin perfil académico (404) se pide completarlo antes de mostrar el panel.
 export function AlumnoDashboardPage() {
+  const perfil = useCarga(() =>
+    api.get<PerfilAlumno>('/alumno/perfil').catch((e) => {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }))
+  if (perfil.cargando) return <Cargando />
+  if (perfil.error) return <Alerta>{perfil.error}</Alerta>
+  if (!perfil.datos) return <div className="space-y-6"><Titulo>Panel principal</Titulo><CompletarPerfilAlumno onListo={perfil.recargar} /></div>
+  return <PanelAlumno />
+}
+
+function PanelAlumno() {
   const { datos: d, error, cargando } = useCarga(() => api.get<Dash>('/alumno/dashboard'))
   if (cargando) return <Cargando />
   if (error || !d) return <Alerta>{error}</Alerta>
@@ -116,16 +131,16 @@ export function AlumnoCatalogoPage() {
   )
 }
 
-export function AlumnoEstadiaPage() {
+export function AlumnoEstanciaPage() {
   const dash = useCarga(() => api.get<Dash>('/alumno/dashboard'))
   const id = dash.datos?.asignacion?.id_asignacion
   const det = useCarga(async () => (id ? api.get<DetalleAsignacion>(`/asignaciones/${id}`) : null), [id])
   if (dash.cargando || det.cargando) return <Cargando />
   const d = det.datos
-  if (!d) return <div className="space-y-4"><Titulo>Mi estadía</Titulo><Alerta tipo="info">Aún no tienes una asignación. Consulta el catálogo de unidades económicas y envía tu solicitud.</Alerta></div>
+  if (!d) return <div className="space-y-4"><Titulo>Mi estancia</Titulo><Alerta tipo="info">Aún no tienes una asignación. Consulta el catálogo de unidades económicas y envía tu solicitud.</Alerta></div>
   return (
     <div className="space-y-6">
-      <Titulo sub={`${d.programa} · escala de evaluación versión ${d.version}`}>Mi estadía — {d.empresa}</Titulo>
+      <Titulo sub={`${d.programa} · escala de evaluación versión ${d.version}`}>Mi estancia — {d.empresa}</Titulo>
       <div className="grid gap-4 sm:grid-cols-2">
         <Card title="Proyecto y horario">
           <p className="font-medium">{d.proyecto ?? 'Sin proyecto'}</p>
@@ -159,7 +174,7 @@ export function AlumnoEstadiaPage() {
           </div>
         ))}
       </Card>
-      <Card title="Puestos de aprendizaje" actions={<Link to={`/formato/${d.formatos.find((f) => f.clave === 'M')?.id_rel}`} className="text-sm text-brand-600 hover:underline">Gestionar (formato M)</Link>}>
+      <Card title="Puestos de aprendizaje" actions={<Link to={`/formato/${d.formatos.find((f) => f.clave === 'M')?.id_rel}`} className="text-sm text-brand-600 hover:underline">Gestionar (formato {ETIQUETA_FORMATO.M})</Link>}>
         {d.puestos.length === 0 ? <p className="text-sm text-slate-500">Sin puestos registrados.</p> : <ul className="list-disc pl-5 text-sm">{d.puestos.map((p) => <li key={p.id_puesto}>{p.nombre} — {p.periodo ?? 'sin periodo'}</li>)}</ul>}
       </Card>
     </div>
