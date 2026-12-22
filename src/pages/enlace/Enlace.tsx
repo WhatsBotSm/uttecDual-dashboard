@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
@@ -72,22 +72,23 @@ export function EnlaceSolicitudesPage() {
   const [est, setEst] = useState('')
   const { datos, error, cargando, recargar } = useCarga(() => api.get<Sol[]>(`/enlace/solicitudes${est ? `?estatus=${est}` : ''}`), [est])
   const [msg, setMsg] = useState<string | null>(null)
+  const navigate = useNavigate()
   const cambiar = async (id: number, estatus: string) => {
     try { await api.put(`/enlace/solicitudes/${id}`, { estatus }); recargar() } catch (e) { setMsg(mensajeError(e)) }
   }
   return (
     <div className="space-y-6">
-      <Titulo sub="Da seguimiento a las solicitudes de interés de los alumnos y cambia su estatus.">Solicitudes de interés</Titulo>
+      <Titulo sub="Da seguimiento a las solicitudes de interés de los alumnos y cambia su estatus. Haz clic en una solicitud para ver los datos del alumno y registrar sus evaluaciones.">Solicitudes de interés</Titulo>
       <select className="rounded-md border border-slate-300 px-3 py-2 text-sm" value={est} onChange={(e) => setEst(e.target.value)}>
         <option value="">Todas</option>{['PENDIENTE', 'EN_PROCESO', 'ACEPTADA', 'RECHAZADA', 'CANCELADA'].map((s) => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
       </select>
       {(error || msg) && <Alerta>{error ?? msg}</Alerta>}
       <Card>{cargando ? <Cargando /> : (
-        <Table rows={datos ?? []} rowKey={(s) => String(s.id_solicitud)} emptyMessage="Sin solicitudes." columns={[
-          { header: 'Alumno', render: (s) => `${s.alumno?.nombre_completo ?? ''} (${s.matricula})` }, { header: 'Programa', render: (s) => s.nombre_carrera },
+        <Table rows={datos ?? []} rowKey={(s) => String(s.id_solicitud)} emptyMessage="Sin solicitudes." onRowClick={(s) => navigate(`/enlace/solicitudes/${s.id_solicitud}`)} columns={[
+          { header: 'Alumno', render: (s) => <Link to={`/enlace/solicitudes/${s.id_solicitud}`} className="font-medium text-brand-600 hover:underline" onClick={(e) => e.stopPropagation()}>{`${s.alumno?.nombre_completo ?? ''} (${s.matricula})`}</Link> }, { header: 'Programa', render: (s) => s.nombre_carrera },
           { header: 'Unidad económica', render: (s) => s.empresa }, { header: 'Iniciativa', render: (s) => s.nombre_proyecto ?? '—' }, { header: 'Fecha', render: (s) => fechaCorta(s.fecha_solicitud) },
           { header: 'Estatus', render: (s) => (
-            <select className="rounded-md border border-slate-300 px-2 py-1 text-sm" value={s.estatus} onChange={(e) => cambiar(s.id_solicitud, e.target.value)}>
+            <select className="rounded-md border border-slate-300 px-2 py-1 text-sm" value={s.estatus} onClick={(e) => e.stopPropagation()} onChange={(e) => cambiar(s.id_solicitud, e.target.value)}>
               {['PENDIENTE', 'EN_PROCESO', 'ACEPTADA', 'RECHAZADA', 'CANCELADA'].map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}
             </select>) },
         ]} />)}</Card>

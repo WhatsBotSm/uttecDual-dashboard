@@ -9,6 +9,7 @@ import { PerfilPage } from './pages/Perfil'
 import { AlumnoCatalogoPage, AlumnoDashboardPage, AlumnoEstanciaPage, AlumnoFormatosPage } from './pages/alumno/Alumno'
 import { EnlaceAsignacionesPage, EnlaceDashboardPage, EnlaceEmpresasPage, EnlaceRevisionPage, EnlaceSolicitudesPage } from './pages/enlace/Enlace'
 import { EnlaceCompetenciasPage, EnlacePlaneacionPage, EnlaceProgramasPage } from './pages/enlace/Catalogos'
+import { EnlaceSolicitudDetallePage } from './pages/enlace/SolicitudDetalle'
 import { EnlacePersonasPage } from './pages/enlace/Personas'
 import { ListaAlumnosPage, MentorAcademicoDetallePage, MentorUeDetallePage } from './pages/mentores/Mentores'
 
@@ -60,6 +61,7 @@ function Rutas() {
       <Route path="/enlace" element={<Protegida roles={ENLACE}><EnlaceDashboardPage /></Protegida>} />
       <Route path="/enlace/revision" element={<Protegida roles={ENLACE}><EnlaceRevisionPage /></Protegida>} />
       <Route path="/enlace/solicitudes" element={<Protegida roles={ENLACE}><EnlaceSolicitudesPage /></Protegida>} />
+      <Route path="/enlace/solicitudes/:id" element={<Protegida roles={ENLACE}><EnlaceSolicitudDetallePage /></Protegida>} />
       <Route path="/enlace/asignaciones" element={<Protegida roles={ENLACE}><EnlaceAsignacionesPage /></Protegida>} />
       <Route path="/enlace/empresas" element={<Protegida roles={ENLACE}><EnlaceEmpresasPage /></Protegida>} />
       <Route path="/enlace/programas" element={<Protegida roles={ENLACE}><EnlaceProgramasPage /></Protegida>} />
