@@ -19,7 +19,12 @@ const errorDuracion = (p: Partial<Programa> | null) => {
   const esperada = DURACION_POR_VERSION[p?.version ?? '2024']
   return Number(p?.duracion) === esperada ? null : `Para la versión ${p?.version ?? '2024'} la duración debe ser de ${esperada} cuatrimestres.`
 }
-interface Asig { id_asignatura: number; nombre: string; clave: string; descripcion: string | null; horas_totales: number | null; ubicacion: string | null; optativa: boolean; ambito_evaluacion: Ambito | null; id_cat_programa_educativo: number }
+// Evidencia o producto (migración 004). El reporte técnico solo va en el cuatrimestre 11 (v2020) o 10 (v2024).
+type Evidencia = 'PORTAFOLIO_EVIDENCIAS' | 'REPORTE_TECNICO'
+const EVIDENCIAS: Record<Evidencia, string> = { PORTAFOLIO_EVIDENCIAS: 'Portafolio de evidencias', REPORTE_TECNICO: 'Reporte técnico' }
+const CUATRIMESTRE_REPORTE_TECNICO: Record<Programa['version'], number> = { 2020: 11, 2024: 10 }
+const SIN_CUATRIMESTRE = 'sin'
+interface Asig { id_asignatura: number; nombre: string; clave: string; descripcion: string | null; horas_totales: number | null; ubicacion: string | null; optativa: boolean; ambito_evaluacion: Ambito | null; evidencia: Evidencia | null; id_cat_programa_educativo: number }
 
 function SelectorPrograma({ programas, valor, onChange }: { programas: Programa[]; valor: string; onChange: (v: string) => void }) {
   return (
@@ -39,6 +44,8 @@ function useProgramas() {
 export function EnlaceProgramasPage() {
   const { progs, sel, setSel } = useProgramas()
   const asigs = useCarga(() => (sel ? api.get<Asig[]>(`/enlace/asignaturas?programa=${sel}`) : Promise.resolve([])), [sel])
+  const [cuatri, setCuatri] = useState('') // filtro por cuatrimestre ('' = todos)
+  useEffect(() => setCuatri(''), [sel])
   const [p, setP] = useState<Partial<Programa> | null>(null)
   const [a, setA] = useState<Partial<Asig> | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -48,6 +55,17 @@ export function EnlaceProgramasPage() {
   const guardarA = async () => {
     try { if (a?.id_asignatura) await api.put(`/enlace/asignaturas/${a.id_asignatura}`, a); else await api.post('/enlace/asignaturas', { ...a, id_cat_programa_educativo: Number(sel) }); setA(null); asigs.recargar() } catch (e) { setErr(mensajeError(e)) }
   }
+  // Cuatrimestres presentes en el programa elegido (ubicacion), en orden numérico
+  const cuatrimestres = [...new Set((asigs.datos ?? []).map((x) => x.ubicacion?.trim()).filter((v): v is string => !!v))]
+    .sort((x, y) => Number(x) - Number(y) || x.localeCompare(y))
+  const haySinCuatrimestre = (asigs.datos ?? []).some((x) => !x.ubicacion?.trim())
+  const asigsFiltradas = (asigs.datos ?? []).filter((x) => !cuatri || (cuatri === SIN_CUATRIMESTRE ? !x.ubicacion?.trim() : x.ubicacion?.trim() === cuatri))
+  // Versión del programa de la asignatura del formulario y si en su cuatrimestre se permite el reporte técnico
+  const versionA = progs.datos?.find((x) => String(x.id_cat_programa_educativo) === String(a?.id_cat_programa_educativo ?? sel))?.version
+  const cuatriReporte = versionA ? CUATRIMESTRE_REPORTE_TECNICO[versionA] : null
+  const reportePermitido = cuatriReporte !== null && Number(a?.ubicacion) === cuatriReporte
+  const errorEvidencia = a?.evidencia === 'REPORTE_TECNICO' && !reportePermitido
+    ? `El reporte técnico solo aplica a asignaturas del cuatrimestre ${cuatriReporte} en la versión ${versionA}.` : null
   if (progs.cargando) return <Cargando />
   return (
     <div className="space-y-6">
@@ -59,10 +77,20 @@ export function EnlaceProgramasPage() {
           { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setP(x) }}>Editar</button> },
         ]} />
       </Card>
-      <Card title="Asignaturas" actions={<div className="flex items-center gap-2"><SelectorPrograma programas={progs.datos ?? []} valor={sel} onChange={setSel} /><Button variant="secondary" onClick={() => { setErr(null); setA({}) }}>+ Nueva asignatura</Button></div>}>
-        <Table rows={asigs.datos ?? []} rowKey={(x) => String(x.id_asignatura)} emptyMessage="Este programa aún no tiene asignaturas." columns={[
+      <Card title="Asignaturas" actions={<div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-sm text-slate-600">Programa Educativo <SelectorPrograma programas={progs.datos ?? []} valor={sel} onChange={setSel} /></label>
+        <label className="flex items-center gap-2 text-sm text-slate-600">Cuatrimestre
+          <select className="rounded-md border border-slate-300 px-3 py-2 text-sm" value={cuatri} onChange={(e) => setCuatri(e.target.value)}>
+            <option value="">Todos</option>
+            {cuatrimestres.map((c) => <option key={c} value={c}>{/^d+$/.test(c) ? `${c}º` : c}</option>)}
+            {haySinCuatrimestre && <option value={SIN_CUATRIMESTRE}>Sin cuatrimestre</option>}
+          </select>
+        </label>
+        <Button variant="secondary" onClick={() => { setErr(null); setA({}) }}>+ Nueva asignatura</Button>
+      </div>}>
+        <Table rows={asigsFiltradas} rowKey={(x) => String(x.id_asignatura)} emptyMessage={cuatri ? 'No hay asignaturas en ese cuatrimestre.' : 'Este programa aún no tiene asignaturas.'} columns={[
           { header: 'Clave', render: (x) => x.clave }, { header: 'Asignatura', render: (x) => x.nombre }, { header: 'Cuatrimestre', render: (x) => x.ubicacion ?? '—' }, { header: 'Horas', render: (x) => x.horas_totales ?? '—' },
-          { header: 'Evalúa', render: (x) => <BadgeAmbito v={x.ambito_evaluacion} /> }, { header: 'Optativa', render: (x) => (x.optativa ? 'Sí' : 'No') }, { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setA(x) }}>Editar</button> },
+          { header: 'Evalúa', render: (x) => <BadgeAmbito v={x.ambito_evaluacion} /> }, { header: 'Evidencia', render: (x) => (x.evidencia ? EVIDENCIAS[x.evidencia] : '—') }, { header: 'Optativa', render: (x) => (x.optativa ? 'Sí' : 'No') }, { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setA(x) }}>Editar</button> },
         ]} />
       </Card>
       <Modal open={!!p} title={p?.id_cat_programa_educativo ? 'Editar programa' : 'Nuevo programa'} onClose={() => setP(null)} footer={<><Button variant="ghost" onClick={() => setP(null)}>Cancelar</Button><Button onClick={guardarP} disabled={!p?.nombre_carrera || !p?.division || !!errorDuracion(p)}>Guardar</Button></>}>
@@ -78,7 +106,7 @@ export function EnlaceProgramasPage() {
           {err && <Alerta>{err}</Alerta>}
         </div>
       </Modal>
-      <Modal open={!!a} title={a?.id_asignatura ? 'Editar asignatura' : 'Nueva asignatura'} onClose={() => setA(null)} footer={<><Button variant="ghost" onClick={() => setA(null)}>Cancelar</Button><Button onClick={guardarA} disabled={!a?.nombre || !a?.clave || !a?.ambito_evaluacion}>Guardar</Button></>}>
+      <Modal open={!!a} title={a?.id_asignatura ? 'Editar asignatura' : 'Nueva asignatura'} onClose={() => setA(null)} footer={<><Button variant="ghost" onClick={() => setA(null)}>Cancelar</Button><Button onClick={guardarA} disabled={!a?.nombre || !a?.clave || !a?.ambito_evaluacion || !!errorEvidencia}>Guardar</Button></>}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3"><Campo label="Clave"><input className={inputCls} value={a?.clave ?? ''} onChange={(e) => setA({ ...a, clave: e.target.value })} /></Campo><Campo label="Cuatrimestre (ubicación)"><input className={inputCls} value={a?.ubicacion ?? ''} onChange={(e) => setA({ ...a, ubicacion: e.target.value })} /></Campo></div>
           <Campo label="Nombre"><input className={inputCls} value={a?.nombre ?? ''} onChange={(e) => setA({ ...a, nombre: e.target.value })} /></Campo>
@@ -89,6 +117,14 @@ export function EnlaceProgramasPage() {
               {(Object.keys(AMBITOS) as Ambito[]).map((k) => <option key={k} value={k}>{k} — {AMBITOS[k]}</option>)}
             </select>
           </Campo>
+          <Campo label="Evidencia o producto" ayuda={`Reporte técnico solo en el cuatrimestre ${cuatriReporte ?? '—'} (versión ${versionA ?? '—'}): 11º en la versión 2020 y 10º en la 2024.`}>
+            <select className={inputCls} value={a?.evidencia ?? ''} onChange={(e) => setA({ ...a, evidencia: (e.target.value || null) as Evidencia | null })}>
+              <option value="">Sin definir</option>
+              <option value="PORTAFOLIO_EVIDENCIAS">{EVIDENCIAS.PORTAFOLIO_EVIDENCIAS}</option>
+              <option value="REPORTE_TECNICO" disabled={!reportePermitido && a?.evidencia !== 'REPORTE_TECNICO'}>{EVIDENCIAS.REPORTE_TECNICO}{reportePermitido ? '' : ` (solo cuatrimestre ${cuatriReporte ?? '—'})`}</option>
+            </select>
+          </Campo>
+          {errorEvidencia && <Alerta tipo="aviso">{errorEvidencia}</Alerta>}
           <div className="grid grid-cols-2 gap-3"><Campo label="Horas totales"><input className={inputCls} type="number" value={a?.horas_totales ?? ''} onChange={(e) => setA({ ...a, horas_totales: Number(e.target.value) })} /></Campo><label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" checked={a?.optativa ?? false} onChange={(e) => setA({ ...a, optativa: e.target.checked })} />Optativa</label></div>
           {err && <Alerta>{err}</Alerta>}
         </div>
