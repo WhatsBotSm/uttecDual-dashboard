@@ -13,15 +13,42 @@ interface TableProps<T> {
   emptyMessage?: string
   // Si se da, toda la fila es clicable (los controles dentro de la fila deben detener la propagación)
   onRowClick?: (row: T) => void
+  // En pantallas chicas (< md) muestra cada fila como una tarjeta (etiqueta: valor) en lugar de la tabla
+  apilar?: boolean
 }
 
-export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.', onRowClick }: TableProps<T>) {
+export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.', onRowClick, apilar = false }: TableProps<T>) {
   if (rows.length === 0) {
     return <p className="py-8 text-center text-sm text-slate-500">{emptyMessage}</p>
   }
 
+  const conEtiqueta = columns.filter((c) => c.header)
+  const sinEtiqueta = columns.filter((c) => !c.header)
+
   return (
-    <div className="overflow-x-auto">
+    <>
+    {apilar && (
+      <ul className="space-y-3 md:hidden">
+        {rows.map((row) => (
+          <li key={rowKey(row)} className={`rounded-md border border-slate-200 p-3 text-sm ${onRowClick ? 'cursor-pointer hover:bg-slate-50' : ''}`} onClick={onRowClick ? () => onRowClick(row) : undefined}>
+            <dl className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+              {conEtiqueta.map((col) => (
+                <div key={col.header} className="contents">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{col.header}</dt>
+                  <dd className="break-words text-slate-900">{col.render(row)}</dd>
+                </div>
+              ))}
+            </dl>
+            {sinEtiqueta.length > 0 && (
+              <div className="mt-2 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-2">
+                {sinEtiqueta.map((col, i) => <span key={i}>{col.render(row)}</span>)}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
+    <div className={`overflow-x-auto ${apilar ? 'hidden md:block' : ''}`}>
       <table className="w-full min-w-max text-left text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
@@ -45,5 +72,6 @@ export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.
         </tbody>
       </table>
     </div>
+    </>
   )
 }

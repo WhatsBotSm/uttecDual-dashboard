@@ -37,9 +37,9 @@ export function Alerta({ tipo = 'error', children }: { tipo?: 'error' | 'ok' | '
 
 export function Titulo({ children, sub, acciones }: { children: ReactNode; sub?: ReactNode; acciones?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">{children}</h1>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">{children}</h1>
         {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
       </div>
       {acciones}
