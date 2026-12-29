@@ -146,6 +146,13 @@ export function EnlaceSolicitudDetallePage() {
         {d.dictamen.motivo}
         {d.dictamen.estatus === 'PENDIENTE' && ' La solicitud solo puede aceptarse cuando todas estén registradas y el alumno resulte apto.'}
       </Alerta>
+      {/* Apto y sin estancia activa: ya puede asignarse a una unidad económica */}
+      {d.dictamen.estatus === 'APTO' && !a.asignado && !['RECHAZADA', 'CANCELADA'].includes(s.estatus) && (
+        <div className="flex flex-col gap-3 rounded-md border border-brand-200 bg-brand-50 p-4 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between">
+          <p><strong>El alumno ya puede asignarse a una unidad económica.</strong> Concluyó satisfactoriamente sus evaluaciones de ingreso.</p>
+          <Link to={`/enlace/asignaciones?alumno=${s.id_alumno}`} className="inline-flex shrink-0 items-center justify-center rounded-md bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700">Asignar a unidad económica →</Link>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Datos del alumno" actions={<BotonIcono icono="lapiz" etiqueta={a.asignado ? 'No se puede modificar: el alumno tiene una estancia activa' : 'Modificar datos del alumno'} disabled={a.asignado} onClick={() => { setErrModal(null); setCambio({ id_programa: String(a.id_cat_programa_educativo), cuatrimestre: a.cuatrimestre_actual ? String(a.cuatrimestre_actual) : '', razon: '' }) }} />}>

@@ -58,7 +58,7 @@ export interface AsignacionResumen {
   programa: string
   version: '2020' | '2024'
   proyecto: string | null
-  duracion_estancia_dual: number | null
+  duracion_estancia_dual: string | null
   dias_asistencia: string | null
   horario: string | null
   id_personal_dual: number | null

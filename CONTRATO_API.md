@@ -39,7 +39,7 @@ La cuenta vive en personal y el perfil académico en academy:
 - Planeación: GET/POST `/enlace/planeacion?asignatura=` · PUT/DELETE `/enlace/planeacion/:id`
 - Usuarios: GET `/enlace/usuarios?rol=` · POST `/enlace/usuarios` · PUT `/enlace/usuarios/:id` (personal: cuenta y datos personales)
 - Alumnos: GET/POST `/enlace/alumnos` (academy: perfil académico; se cruza con `/enlace/usuarios` por `id_persona`)
-- GET `/enlace/mentores`
+- GET `/enlace/mentores` (`activo`: si la cuenta del mentor está activa; solo un Mentor de UE activo recibe alumnos)
 - Solicitudes: GET `/enlace/solicitudes?estatus=` · PUT `/enlace/solicitudes/:id`
 - GET `/enlace/alumnos-sin-asignar`
 - Asignaciones: GET/POST `/enlace/asignaciones` · PUT `/enlace/asignaciones/:id/mentores` · PUT `/enlace/asignaciones/:id/estatus`
