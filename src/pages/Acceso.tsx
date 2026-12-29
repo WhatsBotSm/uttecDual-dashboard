@@ -112,7 +112,7 @@ export function RegistroPage() {
         {pedirNombre && (
           <div className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-3">
             <Campo label="Nombre(s)"><input className={inputCls} required value={f.nombre} onChange={set('nombre')} /></Campo>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Campo label="Apellido paterno"><input className={inputCls} required value={f.apellido_paterno} onChange={set('apellido_paterno')} /></Campo>
               <Campo label="Apellido materno"><input className={inputCls} value={f.apellido_materno} onChange={set('apellido_materno')} /></Campo>
             </div>

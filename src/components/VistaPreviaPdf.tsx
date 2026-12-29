@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { pedirArchivo, mensajeError } from '../lib/api'
 import type { Imprimible } from '../lib/types'
 import { FormatoImprimible } from './FormatoImprimible'
@@ -48,18 +48,23 @@ export function VistaPreviaPdf({ data, contenido, alto = '1100px' }: { data: Imp
     return (
       <div className="space-y-2">
         <p className="no-print text-sm text-amber-700">No se pudo generar la vista previa con el formato oficial ({error}). Se muestra una versión aproximada.</p>
-        <FormatoImprimible data={contenido ? { ...data, formato: { ...data.formato, contenido } } : data} />
+        {/* La hoja conserva su proporción; en pantallas chicas se desplaza dentro de su recuadro */}
+        <div className="overflow-x-auto print:overflow-visible"><div className="min-w-[640px] print:min-w-0">
+          <FormatoImprimible data={contenido ? { ...data, formato: { ...data.formato, contenido } } : data} />
+        </div></div>
       </div>
     )
   }
+  const altura = { '--alto': alto } as CSSProperties
   return (
     <div className="space-y-1">
-      <p className="no-print h-5 text-xs text-slate-500">
+      {url && <a href={url} target="_blank" rel="noreferrer" className="no-print inline-block py-1 text-sm font-medium text-brand-600 hover:underline md:hidden">Abrir el PDF en pantalla completa →</a>}
+      <p className="no-print min-h-5 text-xs text-slate-500">
         {actualizando ? 'Actualizando vista previa…' : error ? `No se pudo actualizar la vista previa: ${error}` : contenido ? 'Vista previa del formato oficial con lo que llevas capturado (sin guardar).' : 'Formato oficial con lo guardado.'}
       </p>
       {url
-        ? <iframe title="Vista previa del formato" src={`${url}#navpanes=0&view=FitH`} className="w-full rounded border border-slate-300 bg-white" style={{ height: alto }} />
-        : <div className="flex items-center justify-center rounded border border-slate-300 bg-white text-sm text-slate-500" style={{ height: alto }}>Generando vista previa…</div>}
+        ? <iframe title="Vista previa del formato" src={`${url}#navpanes=0&view=FitH`} className="h-[70vh] w-full rounded border border-slate-300 bg-white md:h-[var(--alto)]" style={altura} />
+        : <div className="flex h-[70vh] items-center justify-center rounded border border-slate-300 bg-white text-sm text-slate-500 md:h-[var(--alto)]" style={altura}>Generando vista previa…</div>}
     </div>
   )
 }

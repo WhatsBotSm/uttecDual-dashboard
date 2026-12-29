@@ -18,7 +18,7 @@ function Calendarizacion({ c, set }: { c: Contenido; set: (k: string, v: unknown
   return (
     <div>
       <p className="mb-1 text-sm font-medium text-slate-700">Calendarización del seguimiento (día del mes por cada mes de la estancia)</p>
-      <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 xl:grid-cols-12">
         {Array.from({ length: 12 }, (_, i) => (
           <div key={i}>
             <span className="block text-center text-xs text-slate-500">Mes {i + 1}</span>
@@ -59,8 +59,8 @@ function ActividadesEditor({ d, recargar }: { d: Imprimible; recargar: () => voi
         {acts.length === 0 ? <p className="text-sm text-slate-500">Aún no has registrado actividades en este parcial.</p> : (
           <ul className="space-y-2">
             {acts.map((a) => (
-              <li key={a.id_actividades} className="flex items-start justify-between gap-3 rounded-md border border-slate-200 p-3 text-sm">
-                <div>
+              <li key={a.id_actividades} className="flex flex-col justify-between gap-3 rounded-md sm:flex-row sm:items-start border border-slate-200 p-3 text-sm">
+                <div className="min-w-0 break-words">
                   <p className="font-medium text-slate-800">Competencia {a.no_competencia} · {a.clave_asignatura}</p>
                   <p className="text-slate-600">{a.descripcion_actividad}</p>
                   <p className="text-xs text-slate-500">Evidencia: {a.entregable ?? '—'} · Horas: {a.horas_dedicacion ?? '—'}</p>
@@ -91,7 +91,7 @@ function ActividadesEditor({ d, recargar }: { d: Imprimible; recargar: () => voi
           <Campo label="Horas de dedicación"><input className={inputCls} type="number" min={0} value={f.horas_dedicacion} onChange={(e) => setF({ ...f, horas_dedicacion: e.target.value })} /></Campo>
         </div>
         {error && <Alerta>{error}</Alerta>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={!f.id_cat_competencia || !f.id_asignatura || !f.descripcion_actividad} onClick={guardar}>{f.id ? 'Guardar actividad' : '+ Agregar actividad'}</Button>
           {f.id !== 0 && <Button variant="ghost" onClick={() => setF(vacio)}>Cancelar edición</Button>}
         </div>
@@ -118,7 +118,7 @@ function PuestosEditor({ d, recargar }: { d: Imprimible; recargar: () => void })
       {d.puestos.length === 0 ? <p className="text-sm text-slate-500">Aún no hay puestos registrados.</p> : (
         <ul className="space-y-2">
           {d.puestos.map((p) => (
-            <li key={p.id_puesto} className="flex items-center justify-between rounded-md border border-slate-200 p-3 text-sm">
+            <li key={p.id_puesto} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3 text-sm">
               <span>{p.nombre} <span className="text-slate-500">· {p.periodo ?? 'sin periodo'}</span></span>
               <span className="flex gap-3 text-xs">
                 <button type="button" className="text-brand-600 hover:underline" onClick={() => { setError(null); setEdit(p) }}>Editar</button>
@@ -258,7 +258,7 @@ export function FormatoPage() {
           {!sinContenidoPropio && <EditorContenido d={d} c={c} set={set} />}
           {f.clave === 'N' && <ActividadesEditor d={d} recargar={recargar} />}
           {f.clave === 'M' && <PuestosEditor d={d} recargar={recargar} />}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {!sinContenidoPropio && <Button variant="secondary" disabled={guardando} onClick={() => accion(() => api.put(`/formatos/${f.id_rel}`, { contenido: c }), 'Cambios guardados.')}>Guardar borrador</Button>}
             <Button disabled={guardando} onClick={() => accion(async () => { if (!sinContenidoPropio) await api.put(`/formatos/${f.id_rel}`, { contenido: c }); await api.post(`/formatos/${f.id_rel}/enviar`) }, 'Formato enviado a revisión.')}>Enviar a revisión</Button>
           </div>
@@ -269,7 +269,7 @@ export function FormatoPage() {
         <Card title="Revisión del Enlace de Educación Dual" className="no-print">
           <div className="space-y-3">
             <Campo label="Observaciones (obligatorias si se rechaza)"><textarea className={inputCls} rows={3} value={obs} onChange={(e) => setObs(e.target.value)} /></Campo>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button disabled={guardando} onClick={() => accion(() => api.put(`/formatos/${f.id_rel}/revisar`, { decision: 'ACEPTADO', observaciones: obs || undefined }), 'Formato aceptado.')}>Aceptar</Button>
               <Button variant="danger" disabled={guardando || !obs.trim()} onClick={() => accion(() => api.put(`/formatos/${f.id_rel}/revisar`, { decision: 'RECHAZADO', observaciones: obs }), 'Formato rechazado; el alumno podrá editarlo.')}>Rechazar</Button>
             </div>
@@ -290,7 +290,7 @@ export function ImprimirFormatoPage() {
   if (error || !d) return <p className="p-6 text-sm text-red-600">{error ?? 'Formato no encontrado'}</p>
   return (
     <div className="min-h-screen bg-slate-200 py-6">
-      <div className="no-print mx-auto mb-4 flex w-full max-w-[210mm] items-center justify-between px-2">
+      <div className="no-print mx-auto mb-4 flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-2 px-2">
         <button type="button" onClick={() => navigate(-1)} className="text-sm text-brand-600 hover:underline">← Volver</button>
         <span className="text-sm text-slate-600">Imprime o guarda con los botones del visor de PDF.</span>
       </div>

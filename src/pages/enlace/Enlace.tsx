@@ -204,7 +204,7 @@ export function EnlaceAsignacionesPage() {
         </Alerta>
       )}
       <Card title="Alumnos sin asignar" subtitle="Se asigna al alumno que acreditó sus evaluaciones de ingreso (APTO) y que la unidad económica ya aceptó.">
-        {sin.cargando && !sin.datos ? <Cargando /> : <Table apilar rows={sin.datos ?? []} rowKey={(a) => String(a.id_alumno)} emptyMessage="Todos los alumnos activos están asignados." columns={[
+        {sin.cargando && !sin.datos ? <Cargando /> : <Table rows={sin.datos ?? []} rowKey={(a) => String(a.id_alumno)} emptyMessage="Todos los alumnos activos están asignados." columns={[
           { header: 'Alumno', render: (a) => a.alumno?.nombre_completo ?? a.matricula },
           { header: 'Programa Educativo', render: (a) => <span title={a.nombre_carrera}>{siglasPrograma(a.nombre_carrera, a.version)}</span> },
           { header: 'Cuatrimestre actual', render: (a) => `${a.cuatrimestre_actual}º` },
@@ -233,7 +233,7 @@ export function EnlaceAsignacionesPage() {
           <option value="">Todos los cuatrimestres</option>{cuatrisTabla.map((c) => <option key={c} value={c}>{c}º</option>)}
         </select>
       </div>}>
-        {asigs.cargando && !asigs.datos ? <Cargando /> : <Table apilar rows={asigsFiltradas} rowKey={(a) => String(a.id_asignacion)} onRowClick={verDetalle} emptyMessage={filtroPrograma || filtroCuatri ? 'No hay asignaciones con esos filtros.' : 'Aún no hay asignaciones.'} columns={[
+        {asigs.cargando && !asigs.datos ? <Cargando /> : <Table rows={asigsFiltradas} rowKey={(a) => String(a.id_asignacion)} onRowClick={verDetalle} emptyMessage={filtroPrograma || filtroCuatri ? 'No hay asignaciones con esos filtros.' : 'Aún no hay asignaciones.'} columns={[
           { header: 'Alumno', render: (a) => (
             <span className="flex flex-wrap items-center gap-2">
               <button type="button" className="text-left font-medium text-brand-600 hover:underline" onClick={(e) => { e.stopPropagation(); verDetalle(a) }}>{a.alumno?.nombre_completo ?? a.matricula}</button>

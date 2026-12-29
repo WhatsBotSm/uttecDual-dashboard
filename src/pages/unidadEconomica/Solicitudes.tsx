@@ -52,7 +52,7 @@ export function SolicitudesUePage() {
       </select>
       <Card>
         {cargando && !datos ? <Cargando /> : (
-          <Table apilar rows={filas} rowKey={(s) => String(s.id_solicitud)} onRowClick={abrir} emptyMessage={filtro === 'nuevas' ? 'No hay solicitudes nuevas.' : 'Aún no has atendido solicitudes.'} columns={[
+          <Table rows={filas} rowKey={(s) => String(s.id_solicitud)} onRowClick={abrir} emptyMessage={filtro === 'nuevas' ? 'No hay solicitudes nuevas.' : 'Aún no has atendido solicitudes.'} columns={[
             { header: 'Alumno', render: (s) => <button type="button" className="text-left font-medium text-brand-600 hover:underline" onClick={(e) => { e.stopPropagation(); abrir(s) }}>{s.alumno?.nombre_completo ?? s.matricula}</button> },
             { header: 'Programa Educativo', render: (s) => <span title={s.nombre_carrera}>{siglasPrograma(s.nombre_carrera, s.version)}</span> },
             { header: 'Cuatrimestre actual', render: (s) => `${s.cuatrimestre_actual}º` },

@@ -48,9 +48,9 @@ interface Detalle extends Evaluaciones {
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
-      <dd className="mt-0.5 text-sm text-slate-900">{children || '—'}</dd>
+      <dd className="mt-0.5 break-words text-sm text-slate-900">{children || '—'}</dd>
     </div>
   )
 }
