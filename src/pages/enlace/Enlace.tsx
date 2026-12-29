@@ -116,6 +116,9 @@ interface AsigLite { id_asignatura: number; clave: string; nombre: string; ubica
 const filtroCls = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-auto'
 const materiasDe = (materias: AsigLite[], cuatrimestre: number) => materias.filter((m) => parseInt(m.ubicacion ?? '', 10) === cuatrimestre)
 
+// Apto en sus evaluaciones y ya aceptado por la unidad económica que solicitó
+const puedeAsignarse = (a: SinAsignar) => a.dictamen.estatus === 'APTO' && a.estatus_solicitud === 'ACEPTADA'
+
 export function EnlaceAsignacionesPage() {
   const asigs = useCarga(() => api.get<AsignacionResumen[]>('/enlace/asignaciones'))
   const sin = useCarga(() => api.get<SinAsignar[]>('/enlace/alumnos-sin-asignar'))
@@ -123,24 +126,24 @@ export function EnlaceAsignacionesPage() {
   const mentores = useCarga(() => api.get<MentorLite[]>('/enlace/mentores'))
   const [modal, setModal] = useState<SinAsignar | null>(null)
   const [materias, setMaterias] = useState<AsigLite[]>([])
-  const [f, setF] = useState({ id_empresa: '', id_iniciativa_empresa: '', id_personal_dual: '', cuatrimestre: 0, duracion: MIN_CUATRIMESTRES_DUAL, dias_asistencia: 'Lunes a viernes', horario: '', ids: [] as number[] })
+  const [f, setF] = useState({ id_iniciativa_empresa: '', id_personal_dual: '', cuatrimestre: 0, duracion: MIN_CUATRIMESTRES_DUAL, dias_asistencia: 'Lunes a viernes', horario: '', ids: [] as number[] })
   const [detalleId, setDetalleId] = useState<number | null>(null)
   const [filtroPrograma, setFiltroPrograma] = useState('')
   const [filtroCuatri, setFiltroCuatri] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [params, setParams] = useSearchParams()
-  const aptos = (sin.datos ?? []).filter((a) => a.dictamen.estatus === 'APTO')
+  const aptos = (sin.datos ?? []).filter(puedeAsignarse)
   const errorCarga = asigs.error ?? sin.error ?? emps.error ?? mentores.error
 
   const abrir = async (a: SinAsignar) => {
-    if (a.dictamen.estatus !== 'APTO') return
+    if (!puedeAsignarse(a)) return
     setErr(null)
     const todas = await api.get<AsigLite[]>(`/enlace/asignaturas?programa=${a.id_cat_programa_educativo}`)
     // La estancia empieza en el cuatrimestre siguiente al que cursa el alumno, con todas las materias de ese cuatrimestre
     const proximo = a.cuatrimestre_actual + 1
     setMaterias(todas)
-    setF({ id_empresa: '', id_iniciativa_empresa: '', id_personal_dual: '', cuatrimestre: proximo, duracion: MIN_CUATRIMESTRES_DUAL, dias_asistencia: 'Lunes a viernes', horario: '', ids: materiasDe(todas, proximo).map((m) => m.id_asignatura) })
+    setF({ id_iniciativa_empresa: '', id_personal_dual: '', cuatrimestre: proximo, duracion: MIN_CUATRIMESTRES_DUAL, dias_asistencia: 'Lunes a viernes', horario: '', ids: materiasDe(todas, proximo).map((m) => m.id_asignatura) })
     setModal(a)
   }
   // Desde el detalle de la solicitud (?alumno=ID): abre directo la asignación del alumno apto
@@ -150,17 +153,15 @@ export function EnlaceAsignacionesPage() {
     const a = sin.datos.find((x) => String(x.id_alumno) === alumnoParam)
     setParams({}, { replace: true })
     if (!a) setMsg('El alumno ya tiene una asignación activa o no está activo.')
-    else if (a.dictamen.estatus !== 'APTO') setMsg(`No se puede asignar a ${a.alumno?.nombre_completo ?? a.matricula}: ${a.dictamen.motivo}`)
+    else if (!puedeAsignarse(a)) setMsg(`No se puede asignar a ${a.alumno?.nombre_completo ?? a.matricula}: ${a.dictamen.estatus === 'APTO' ? 'la unidad económica todavía no lo acepta.' : a.dictamen.motivo}`)
     else abrir(a).catch((e) => setMsg(mensajeError(e)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alumnoParam, sin.datos])
 
   const nombreEmpresa = (id: number | null) => (id ? emps.datos?.find((e) => e.id_empresa === id)?.razon_social ?? '—' : '—')
-  // Aceptado en la unidad económica que eligió: se asigna ahí. Si no (o si ya no tiene cupo), el Enlace elige una con cupo.
-  const conCupo = (emps.datos ?? []).filter((e) => e.activo && e.cupo_actual > 0)
-  const aceptado = modal?.estatus_solicitud === 'ACEPTADA'
-  const empresaAceptada = aceptado ? conCupo.find((e) => e.id_empresa === modal?.empresa_solicitada) : undefined
-  const emp = empresaAceptada ?? conCupo.find((e) => String(e.id_empresa) === f.id_empresa)
+  // Solo se asigna a la unidad económica que ya lo aceptó
+  const emp = modal ? emps.datos?.find((e) => e.id_empresa === modal.empresa_solicitada) : undefined
+  const sinCupo = !!emp && (!emp.activo || emp.cupo_actual <= 0)
   // El Mentor de UE es el de la unidad económica; el Enlace no lo elige
   // y solo cuenta el primero con cuenta activa, igual que en api-svc-academy (activo falta si api-svc-personal no está al día)
   const mentorUe = emp && mentores.datos?.find((m) => m.tipo === 'MENTOR_UE' && m.id_empresa === emp.id_empresa && m.activo !== false)
@@ -198,18 +199,24 @@ export function EnlaceAsignacionesPage() {
       {msg && <Alerta tipo="info">{msg}</Alerta>}
       {aptos.length > 0 && (
         <Alerta tipo="ok">
-          <strong>{aptos.length === 1 ? '1 alumno es apto' : `${aptos.length} alumnos son aptos`} para Educación Dual y {aptos.length === 1 ? 'está listo' : 'están listos'} para asignarse a una unidad económica:</strong>{' '}
+          <strong>{aptos.length === 1 ? '1 alumno es apto' : `${aptos.length} alumnos son aptos`} para Educación Dual y {aptos.length === 1 ? 'fue aceptado' : 'fueron aceptados'} por su unidad económica; ya {aptos.length === 1 ? 'puede' : 'pueden'} asignarse:</strong>{' '}
           {aptos.map((a, i) => <span key={a.id_alumno}>{i > 0 && ', '}<button type="button" className="font-medium underline hover:no-underline" onClick={() => abrir(a).catch((e) => setMsg(mensajeError(e)))}>{a.alumno?.nombre_completo ?? a.matricula}</button></span>)}
         </Alerta>
       )}
-      <Card title="Alumnos sin asignar" subtitle="Solo se asigna a una unidad económica al alumno que concluyó satisfactoriamente sus evaluaciones de ingreso (APTO).">
+      <Card title="Alumnos sin asignar" subtitle="Se asigna al alumno que acreditó sus evaluaciones de ingreso (APTO) y que la unidad económica ya aceptó.">
         {sin.cargando && !sin.datos ? <Cargando /> : <Table apilar rows={sin.datos ?? []} rowKey={(a) => String(a.id_alumno)} emptyMessage="Todos los alumnos activos están asignados." columns={[
           { header: 'Alumno', render: (a) => a.alumno?.nombre_completo ?? a.matricula },
           { header: 'Programa Educativo', render: (a) => <span title={a.nombre_carrera}>{siglasPrograma(a.nombre_carrera, a.version)}</span> },
           { header: 'Cuatrimestre actual', render: (a) => `${a.cuatrimestre_actual}º` },
           { header: 'Unidad económica', render: (a) => nombreEmpresa(a.empresa_solicitada) },
-          { header: 'Estatus', render: (a) => (a.dictamen.estatus === 'APTO'
+          { header: 'Estatus', render: (a) => (puedeAsignarse(a)
             ? <Button onClick={() => abrir(a).catch((e) => setMsg(mensajeError(e)))}>Asignar</Button>
+            : a.dictamen.estatus === 'APTO' ? <span className="flex flex-col items-start gap-1" title="La unidad económica todavía no acepta al alumno">
+                <Badge tone="amber">ASIGNACIÓN PENDIENTE</Badge>
+                {a.id_solicitud
+                  ? <Link to={`/enlace/solicitudes/${a.id_solicitud}`} className="text-xs text-brand-600 hover:underline">Registrar entrevista con la UE →</Link>
+                  : <span className="text-xs text-slate-500">Sin solicitud de interés</span>}
+              </span>
             : <span className="flex flex-col items-start gap-1" title={a.dictamen.motivo}>
                 <Badge tone={DICTAMEN[a.dictamen.estatus].tone}>{DICTAMEN[a.dictamen.estatus].texto}</Badge>
                 {a.id_solicitud
@@ -242,7 +249,7 @@ export function EnlaceAsignacionesPage() {
         ]} />}
       </Card>
 
-      <Modal open={!!detalle} title={detalle?.alumno?.nombre_completo ?? 'Detalle del alumno'} onClose={() => setDetalleId(null)} footer={<Button variant="ghost" onClick={() => setDetalleId(null)}>Cerrar</Button>}>
+      <Modal open={!!detalle} title={detalle?.alumno?.nombre_completo ?? 'Detalle del alumno'} onClose={() => setDetalleId(null)}>
         {detalle && (
           <div className="space-y-4">
             <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
@@ -273,24 +280,15 @@ export function EnlaceAsignacionesPage() {
         )}
       </Modal>
 
-      <Modal open={!!modal} title={`Asignar a ${modal?.alumno?.nombre_completo ?? ''}`} onClose={() => setModal(null)} footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancelar</Button><Button disabled={!emp || !mentorUe || f.ids.length === 0} onClick={crear}>Crear asignación</Button></>}>
+      <Modal open={!!modal} title={`Asignar a ${modal?.alumno?.nombre_completo ?? ''}`} onClose={() => setModal(null)} footer={<><Button variant="ghost" onClick={() => setModal(null)}>Cancelar</Button><Button disabled={!emp || sinCupo || !mentorUe || f.ids.length === 0} onClick={crear}>Crear asignación</Button></>}>
         {modal && <div className="space-y-3">
-          {empresaAceptada ? (
-            <Campo label="Unidad económica" ayuda="El alumno fue aceptado en la unidad económica que eligió. Para asignarlo a otra, cambia primero el estatus de su solicitud.">
-              <input className={inputCls} value={empresaAceptada.razon_social} disabled />
-            </Campo>
-          ) : (
-            <Campo label="Unidad económica" ayuda={emps.datos && modal.empresa_solicitada ? (aceptado
-              ? `Fue aceptado en ${nombreEmpresa(modal.empresa_solicitada)}, pero ya no tiene cupo o está inactiva. Elige otra con cupo.`
-              : `Solicitó ${nombreEmpresa(modal.empresa_solicitada)}, pero aún no ha sido aceptado. Elige una con cupo.`) : 'Solo aparecen las que tienen cupo.'}>
-              <select className={inputCls} value={f.id_empresa} onChange={(e) => setF({ ...f, id_empresa: e.target.value, id_iniciativa_empresa: '' })}>
-                <option value="">Selecciona…</option>{conCupo.map((e) => <option key={e.id_empresa} value={e.id_empresa}>{e.razon_social} (cupo {e.cupo_actual})</option>)}
-              </select>
-            </Campo>
-          )}
+          <Campo label="Unidad económica" ayuda="Es la unidad económica que aceptó al alumno.">
+            <input className={inputCls} value={emp?.razon_social ?? ''} disabled />
+          </Campo>
+          {sinCupo && <Alerta tipo="aviso">{emp?.razon_social} ya no tiene cupo o está inactiva; no se puede asignar al alumno.</Alerta>}
           <Campo label="Iniciativa / proyecto"><select className={inputCls} value={f.id_iniciativa_empresa} onChange={(e) => setF({ ...f, id_iniciativa_empresa: e.target.value })}><option value="">Sin iniciativa</option>{emp?.iniciativas.map((i) => <option key={i.id_iniciativa_empresa} value={i.id_iniciativa_empresa}>{i.nombre_proyecto}</option>)}</select></Campo>
           <Campo label="Mentor de la UE" ayuda="Es el mentor registrado de la unidad económica; no se puede cambiar.">
-            <input className={inputCls} value={mentorUe?.nombre_completo ?? ''} placeholder={emp ? 'Sin mentor registrado' : 'Elige la unidad económica'} disabled />
+            <input className={inputCls} value={mentorUe?.nombre_completo ?? ''} placeholder="Sin mentor registrado" disabled />
           </Campo>
           {emp && mentores.datos && !mentorUe && <Alerta tipo="aviso">{emp.razon_social} no tiene un Mentor de UE con cuenta activa. Crea o activa su cuenta en <Link to="/enlace/personas" className="font-medium underline">Personas y cuentas</Link> para poder asignar al alumno.</Alerta>}
           <Campo label="Mentor Académico"><select className={inputCls} value={f.id_personal_dual} onChange={(e) => setF({ ...f, id_personal_dual: e.target.value })}><option value="">Por asignar</option>{academicos.map((m) => <option key={m.id_personal_dual} value={m.id_personal_dual}>{m.nombre_completo}</option>)}</select></Campo>

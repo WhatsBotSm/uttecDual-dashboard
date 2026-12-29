@@ -58,6 +58,7 @@ export interface AsignacionResumen {
   programa: string
   version: '2020' | '2024'
   proyecto: string | null
+  proyecto_editable: boolean // sin iniciativa: el nombre del proyecto lo captura el alumno
   duracion_estancia_dual: string | null
   dias_asistencia: string | null
   horario: string | null
