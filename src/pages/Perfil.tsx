@@ -11,9 +11,9 @@ type Msg = { tipo: 'ok' | 'error'; texto: string } | null
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
-      <dd className="mt-0.5 text-sm text-slate-900">{children || '—'}</dd>
+      <dd className="mt-0.5 break-words text-sm text-slate-900">{children || '—'}</dd>
     </div>
   )
 }
@@ -91,13 +91,13 @@ export function PerfilPage() {
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-6">
       <Titulo>Mi perfil</Titulo>
       {msg && !editando && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
 
       {!editando ? (
         <Card title="Mi información" actions={<Button variant="secondary" onClick={empezarEdicion} disabled={academico.cargando}>Modificar mi información</Button>}>
-          <dl className="grid gap-4 sm:grid-cols-2">
+          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Dato etiqueta="Nombre completo">{usuario.nombre}</Dato>
             <Dato etiqueta={esAlumno ? 'Matrícula' : 'Identificador'}>{usuario.id_externo}</Dato>
             <Dato etiqueta="Correo electrónico (usuario)">{usuario.correo}</Dato>
@@ -109,7 +109,7 @@ export function PerfilPage() {
                 {a.division && <Dato etiqueta="División Académica">{a.division}</Dato>}
               </>
             ) : (
-              <div className="sm:col-span-2"><Alerta tipo="aviso">Aún no tienes perfil académico. Complétalo desde el panel principal.</Alerta></div>
+              <div className="sm:col-span-full"><Alerta tipo="aviso">Aún no tienes perfil académico. Complétalo desde el panel principal.</Alerta></div>
             ))}
           </dl>
           {academico.error && <div className="mt-3"><Alerta>{academico.error}</Alerta></div>}
@@ -127,7 +127,7 @@ export function PerfilPage() {
             ) : (
               <>
                 <Campo label="Nombre(s)"><input className={inputCls} required value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></Campo>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Campo label="Apellido paterno"><input className={inputCls} required value={f.ap} onChange={(e) => setF({ ...f, ap: e.target.value })} /></Campo>
                   <Campo label="Apellido materno"><input className={inputCls} value={f.am} onChange={(e) => setF({ ...f, am: e.target.value })} /></Campo>
                 </div>
@@ -154,7 +154,7 @@ export function PerfilPage() {
               </div>
             )}
             {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button>
               <Button type="button" variant="ghost" disabled={guardando} onClick={() => { setEditando(false); setMsg(null) }}>Cancelar</Button>
             </div>
@@ -164,8 +164,10 @@ export function PerfilPage() {
 
       <Card title="Cambiar contraseña">
         <form onSubmit={cambiarPw} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
           <Campo label="Contraseña actual"><input className={inputCls} type="password" required value={pw.actual} onChange={(e) => setPw({ ...pw, actual: e.target.value })} autoComplete="current-password" /></Campo>
           <Campo label="Nueva contraseña" ayuda="Mínimo 8 caracteres."><input className={inputCls} type="password" minLength={8} required value={pw.nueva} onChange={(e) => setPw({ ...pw, nueva: e.target.value })} autoComplete="new-password" /></Campo>
+          </div>
           {msgPw && <Alerta tipo={msgPw.tipo}>{msgPw.texto}</Alerta>}
           <Button type="submit">Actualizar contraseña</Button>
         </form>

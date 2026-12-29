@@ -6,6 +6,7 @@ export interface Column<T> {
   className?: string
 }
 
+// En pantallas chicas (< md) cada fila se muestra como una tarjeta (etiqueta: valor) en lugar de la tabla
 interface TableProps<T> {
   columns: Column<T>[]
   rows: T[]
@@ -13,11 +14,9 @@ interface TableProps<T> {
   emptyMessage?: string
   // Si se da, toda la fila es clicable (los controles dentro de la fila deben detener la propagación)
   onRowClick?: (row: T) => void
-  // En pantallas chicas (< md) muestra cada fila como una tarjeta (etiqueta: valor) en lugar de la tabla
-  apilar?: boolean
 }
 
-export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.', onRowClick, apilar = false }: TableProps<T>) {
+export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.', onRowClick }: TableProps<T>) {
   if (rows.length === 0) {
     return <p className="py-8 text-center text-sm text-slate-500">{emptyMessage}</p>
   }
@@ -27,7 +26,6 @@ export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.
 
   return (
     <>
-    {apilar && (
       <ul className="space-y-3 md:hidden">
         {rows.map((row) => (
           <li key={rowKey(row)} className={`rounded-md border border-slate-200 p-3 text-sm ${onRowClick ? 'cursor-pointer hover:bg-slate-50' : ''}`} onClick={onRowClick ? () => onRowClick(row) : undefined}>
@@ -35,7 +33,7 @@ export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.
               {conEtiqueta.map((col) => (
                 <div key={col.header} className="contents">
                   <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{col.header}</dt>
-                  <dd className="break-words text-slate-900">{col.render(row)}</dd>
+                  <dd className="min-w-0 break-words text-slate-900 [&_select]:max-w-full">{col.render(row)}</dd>
                 </div>
               ))}
             </dl>
@@ -47,8 +45,7 @@ export function Table<T>({ columns, rows, rowKey, emptyMessage = 'Sin registros.
           </li>
         ))}
       </ul>
-    )}
-    <div className={`overflow-x-auto ${apilar ? 'hidden md:block' : ''}`}>
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-max text-left text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">

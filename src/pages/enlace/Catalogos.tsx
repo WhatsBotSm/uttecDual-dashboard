@@ -74,7 +74,7 @@ export function EnlaceProgramasPage() {
     <div className="space-y-4 sm:space-y-6">
       <Titulo sub="La versión del programa (2020 o 2024) define la escala de evaluación que usa el Mentor de la UE." acciones={<Button className="w-full sm:w-auto" onClick={() => { setErr(null); setP({ version: '2024', duracion: DURACION_POR_VERSION['2024'] }) }}>+ Nuevo programa</Button>}>Programas educativos y asignaturas</Titulo>
       <Card title="Programas educativos">
-        <Table apilar rows={progs.datos ?? []} rowKey={(x) => String(x.id_cat_programa_educativo)} columns={[
+        <Table rows={progs.datos ?? []} rowKey={(x) => String(x.id_cat_programa_educativo)} columns={[
           { header: 'Programa Educativo', render: (x) => <span className="whitespace-normal">{x.nombre_carrera}</span> }, { header: 'División Académica', render: (x) => <span className="whitespace-normal">{x.division}</span> }, { header: 'Duración', render: (x) => (x.duracion ? `${x.duracion} cuatrimestres` : '—') },
           { header: 'Versión', render: (x) => <Badge tone={x.version === '2024' ? 'purple' : 'blue'}>{x.version}</Badge> }, { header: 'Estatus', render: (x) => <Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVO' : 'INACTIVO'}</Badge> },
           { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setP(x) }}>Editar</button> },
@@ -91,8 +91,8 @@ export function EnlaceProgramasPage() {
         </label>
         <Button variant="secondary" className="w-full sm:w-auto" onClick={() => { setErr(null); setA({}) }}>+ Nueva asignatura</Button>
       </div>}>
-        <Table apilar rows={asigsFiltradas} rowKey={(x) => String(x.id_asignatura)} emptyMessage={cuatri ? 'No hay asignaturas en ese cuatrimestre.' : 'Este programa aún no tiene asignaturas.'} columns={[
-          { header: 'Clave', render: (x) => x.clave }, { header: 'Asignatura', render: (x) => <span className="block min-w-[12rem] whitespace-normal">{x.nombre}</span> },
+        <Table rows={asigsFiltradas} rowKey={(x) => String(x.id_asignatura)} emptyMessage={cuatri ? 'No hay asignaturas en ese cuatrimestre.' : 'Este programa aún no tiene asignaturas.'} columns={[
+          { header: 'Clave', render: (x) => x.clave }, { header: 'Asignatura', render: (x) => <span className="block whitespace-normal md:min-w-[12rem]">{x.nombre}</span> },
           { header: 'Competencia', render: (x) => { const cs = competenciasDe(x.id_asignatura); return cs.length ? <span className="flex flex-wrap gap-1">{cs.map((c) => <span key={c.id_cat_competencia} title={c.descripcion_competencia}><Badge tone="slate">{`C${c.no_competencia}`}</Badge></span>)}</span> : <span className="text-slate-400">—</span> } }, { header: 'Cuatrimestre', render: (x) => x.ubicacion ?? '—' }, { header: 'Horas', render: (x) => x.horas_totales ?? '—' },
           { header: 'Evalúa', render: (x) => <BadgeAmbito v={x.ambito_evaluacion} /> }, { header: 'Evidencia', render: (x) => (x.evidencia ? EVIDENCIAS[x.evidencia] : '—') }, { header: 'Optativa', render: (x) => (x.optativa ? 'Sí' : 'No') }, { header: '', render: (x) => <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErr(null); setA(x) }}>Editar</button> },
         ]} />
@@ -208,9 +208,9 @@ export function EnlacePlaneacionPage() {
       <Titulo sub="Planeación de cada asignatura por parcial: título, descripción y resultado esperado.">Planeación</Titulo>
       <div className="flex flex-wrap gap-3">
         <SelectorPrograma programas={progs.datos ?? []} valor={sel} onChange={setSel} />
-        <select className="rounded-md border border-slate-300 px-3 py-2 text-sm" value={asig} onChange={(e) => setAsig(e.target.value)}>{asigs.datos?.map((m) => <option key={m.id_asignatura} value={m.id_asignatura}>{m.clave} — {m.nombre}</option>)}</select>
+        <select className="w-full min-w-0 rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-auto sm:max-w-full" value={asig} onChange={(e) => setAsig(e.target.value)}>{asigs.datos?.map((m) => <option key={m.id_asignatura} value={m.id_asignatura}>{m.clave} — {m.nombre}</option>)}</select>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-3">
         {[1, 2, 3].map((p) => (
           <Card key={p} title={`Parcial ${p}`} actions={<button type="button" className="text-sm text-brand-600 hover:underline" onClick={() => { setErr(null); setT({ parcial: p, titulo: '' }) }}>+ Tema</button>}>
             <ul className="space-y-2 text-sm">

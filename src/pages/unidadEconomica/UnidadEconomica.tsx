@@ -80,8 +80,8 @@ export function UnidadEconomicaPage() {
         <div className="space-y-3">
           <Campo label="Razón social"><input className={inputCls} value={e?.razon_social ?? ''} onChange={s('razon_social')} /></Campo>
           <Campo label="Dirección"><input className={inputCls} value={e?.direccion ?? ''} onChange={s('direccion')} /></Campo>
-          <div className="grid grid-cols-2 gap-3"><Campo label="Teléfono"><input className={inputCls} value={e?.telefono ?? ''} onChange={s('telefono')} /></Campo><Campo label="Cupo total de alumnos"><input className={inputCls} type="number" min={0} value={e?.cupo_total_alumno ?? 0} onChange={s('cupo_total_alumno')} /></Campo></div>
-          <div className="grid grid-cols-2 gap-3"><Campo label="Horarios"><input className={inputCls} value={e?.horarios ?? ''} onChange={s('horarios')} /></Campo><Campo label="Monto del apoyo"><input className={inputCls} type="number" value={e?.monto ?? ''} onChange={s('monto')} /></Campo></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Campo label="Teléfono"><input className={inputCls} value={e?.telefono ?? ''} onChange={s('telefono')} /></Campo><Campo label="Cupo total de alumnos"><input className={inputCls} type="number" min={0} value={e?.cupo_total_alumno ?? 0} onChange={s('cupo_total_alumno')} /></Campo></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Campo label="Horarios"><input className={inputCls} value={e?.horarios ?? ''} onChange={s('horarios')} /></Campo><Campo label="Monto del apoyo"><input className={inputCls} type="number" value={e?.monto ?? ''} onChange={s('monto')} /></Campo></div>
           <Campo label="Apoyos"><input className={inputCls} value={e?.apoyos ?? ''} onChange={s('apoyos')} /></Campo>
           {err && <Alerta>{err}</Alerta>}
         </div>
@@ -93,7 +93,7 @@ export function UnidadEconomicaPage() {
             <Campo label="Nombre del proyecto"><input className={inputCls} value={ini.nombre_proyecto ?? ''} onChange={(ev) => setIni({ ...ini, nombre_proyecto: ev.target.value })} /></Campo>
             <Campo label="Descripción"><textarea className={inputCls} rows={2} value={ini.descripcion ?? ''} onChange={(ev) => setIni({ ...ini, descripcion: ev.target.value })} /></Campo>
             <Campo label="Objetivo del proyecto"><textarea className={inputCls} rows={2} value={ini.objetivo_proyecto ?? ''} onChange={(ev) => setIni({ ...ini, objetivo_proyecto: ev.target.value })} /></Campo>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Campo label="Cupo"><input className={inputCls} type="number" min={1} value={ini.cupo_por_iniciativa ?? 1} onChange={(ev) => setIni({ ...ini, cupo_por_iniciativa: Number(ev.target.value) })} /></Campo>
               <Campo label="Inicio"><input className={inputCls} type="date" value={(ini.fecha_inicio ?? '').slice(0, 10)} onChange={(ev) => setIni({ ...ini, fecha_inicio: ev.target.value })} /></Campo>
               <Campo label="Fin"><input className={inputCls} type="date" value={(ini.fecha_fin ?? '').slice(0, 10)} onChange={(ev) => setIni({ ...ini, fecha_fin: ev.target.value })} /></Campo>

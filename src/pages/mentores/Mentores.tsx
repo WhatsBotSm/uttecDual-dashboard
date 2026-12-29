@@ -69,7 +69,7 @@ function EvaluacionParcial({ idAsignacion, parcial, puedeCalificar, alCambiar }:
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => setDetalle(true)} className="text-sm font-medium text-brand-600 hover:underline">▸ Ver detalle del reporte del alumno</button>
         <Link to={`/formato/${f.id_rel}`} className="text-sm font-medium text-brand-600 hover:underline">Abrir formato {ETIQUETA_FORMATO.N} completo →</Link>
       </div>
@@ -89,23 +89,21 @@ function EvaluacionParcial({ idAsignacion, parcial, puedeCalificar, alCambiar }:
             return (
               <div key={s.id_asignatura} className="mb-2 last:mb-0">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.clave} — {s.nombre} <span className="ml-2 normal-case text-slate-400">{s.la_evalua_el_mentor_ue ? `promedio de la asignatura: ${prom ?? '—'}` : s.ambito_evaluacion === 'IE' ? 'la evalúa la Institución Educativa' : 'sin clasificar IE/UE: pide al Enlace que la clasifique'}</span></p>
-                <table className="mt-1 w-full text-left text-sm">
-                  <tbody className="divide-y divide-slate-100">
+                <ul className="mt-1 divide-y divide-slate-100 text-sm">
                     {s.actividades.map((a) => (
-                      <tr key={a.id_actividades}>
-                        <td className="py-2 pr-3 align-top">{a.descripcion_actividad}<span className="block text-xs text-slate-500">Evidencia: {a.entregable ?? '—'} · {a.horas_dedicacion ?? '—'} h</span></td>
-                        <td className="w-52 py-2 align-top">
+                      <li key={a.id_actividades} className="flex flex-col gap-2 py-2 sm:flex-row sm:gap-3">
+                        <div className="min-w-0 flex-1 break-words">{a.descripcion_actividad}<span className="block text-xs text-slate-500">Evidencia: {a.entregable ?? '—'} · {a.horas_dedicacion ?? '—'} h</span></div>
+                        <div className="shrink-0 sm:w-52">
                           {!s.la_evalua_el_mentor_ue ? <span className="text-xs text-slate-400">No la califica el Mentor de UE</span> : (
                           <select className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm" value={a.desempeno ?? ''} disabled={bloqueada}
                             onChange={(e) => accion(() => api.put(`/actividades/${a.id_actividades}/desempeno`, { desempeno: e.target.value || null }))}>
                             <option value="">Sin calificar</option>
                             {d.escala.map((n) => <option key={n.codigo} value={n.codigo}>{n.codigo} — {n.nombre} ({n.valor})</option>)}
                           </select>)}
-                        </td>
-                      </tr>
+                        </div>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
+                </ul>
               </div>
             )
           })}
@@ -116,7 +114,7 @@ function EvaluacionParcial({ idAsignacion, parcial, puedeCalificar, alCambiar }:
       </Campo>
       {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
       {!bloqueada && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => accion(() => api.put(`/formatos/${f.id_rel}/retroalimentacion`, { retroalimentacion: retro }), 'Avance guardado.')}>Guardar avance</Button>
           <Button disabled={!d.todas_calificadas || !retro.trim()} onClick={() => accion(async () => { await api.put(`/formatos/${f.id_rel}/retroalimentacion`, { retroalimentacion: retro }); await api.post(`/formatos/${f.id_rel}/cerrar-evaluacion`) }, 'Evaluación cerrada.')}>Cerrar evaluación</Button>
         </div>
@@ -165,7 +163,7 @@ function CierreCuatrimestre({ idAsignacion, idFormatoO }: { idAsignacion: number
         {d.asignaturas_ie.length > 0 && <p className="text-xs text-slate-500">No las califica el Mentor de UE (las evalúa la Institución Educativa o falta clasificarlas): {d.asignaturas_ie.map((a) => a.clave).join(', ')}</p>}
         {!cerrado && d.puede_cerrar && <Campo label="Retroalimentación final del cuatrimestre"><textarea className={inputCls} rows={3} value={retro} onChange={(e) => setRetro(e.target.value)} /></Campo>}
         {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {!cerrado && <Button disabled={!d.puede_cerrar || d.asignaturas.some((a) => !valor(a))} onClick={guardar}>Registrar calificaciones del cuatrimestre</Button>}
           {idFormatoO && <Link to={`/formato/${idFormatoO}`} className="self-center text-sm text-brand-600 hover:underline">Ver formato O →</Link>}
         </div>
