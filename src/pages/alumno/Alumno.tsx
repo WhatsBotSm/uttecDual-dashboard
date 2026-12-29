@@ -4,7 +4,7 @@ import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Table } from '../../components/Table'
-import { Alerta, Ayuda, Cargando, Titulo, fechaCorta, useCarga } from '../../components/ui'
+import { Alerta, Ayuda, BotonIcono, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { borrarPerfilPendiente, CompletarPerfilAlumno, leerPerfilPendiente } from '../../components/PerfilAcademico'
 import { Modal } from '../../components/Modal'
 import { useAuth } from '../../context/AuthContext'
@@ -14,7 +14,7 @@ import type { AsignacionResumen, DetalleAsignacion, FormatoItem, PerfilAlumno } 
 
 interface Dash {
   asignacion: AsignacionResumen | null
-  solicitud: { id_solicitud: number; estatus: string; empresa: string } | null
+  solicitud: { id_solicitud: number; estatus: string; empresa: string; respuesta?: string | null } | null
   materias: number
   evaluaciones_pendientes: number
   formatos_rechazados: number
@@ -64,9 +64,10 @@ function PanelAlumno() {
       {d.formatos_rechazados > 0 && <Alerta tipo="aviso">Tienes {d.formatos_rechazados} formato(s) rechazado(s) por el Enlace de Educación Dual. Edítalos siguiendo sus indicaciones y vuelve a enviarlos.</Alerta>}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card title="Unidad económica">
-          {a ? <><p className="text-base font-semibold text-slate-900">{a.empresa}</p><p className="text-sm text-slate-500">{a.proyecto ?? 'Sin proyecto asignado'}</p></> :
+          {a ? <><p className="text-base font-semibold text-slate-900">{a.empresa}</p><p className="text-sm text-slate-500">{a.proyecto ?? 'Sin proyecto asignado'}</p>{a.proyecto_editable && !a.proyecto && <Link to="/alumno/estancia" className="text-sm text-brand-600 hover:underline">Escribir el nombre del proyecto →</Link>}</> :
             <><p className="text-sm text-slate-500">Aún no tienes unidad económica asignada.</p>
               {d.solicitud && <p className="mt-2 text-sm">Última solicitud: {d.solicitud.empresa} <Badge>{d.solicitud.estatus}</Badge></p>}
+              {d.solicitud?.respuesta && <p className="mt-1 text-sm text-slate-600">Respuesta: {d.solicitud.respuesta}</p>}
               <Link to="/alumno/catalogo" className="mt-2 inline-block text-sm text-brand-600 hover:underline">Ver el catálogo →</Link></>}
         </Card>
         <Card title="Materias de la estancia"><p className="text-3xl font-semibold text-slate-900">{d.materias}</p></Card>
@@ -99,7 +100,7 @@ interface CatEmpresa {
   iniciativas: { id_iniciativa_empresa: number; nombre_proyecto: string; descripcion: string | null; cupo_disponible: number }[]
 }
 const AYUDA_INICIATIVA = 'Una iniciativa es un proyecto concreto de la unidad económica en el que harías tu estancia. Si eliges «Cualquier iniciativa» no indicas preferencia: tu solicitud llega a la unidad económica y ella, junto con el Enlace de Educación Dual, decide en cuál de sus proyectos con cupo te integras.'
-interface Solic { id_solicitud: number; empresa: string; nombre_proyecto: string | null; estatus: string; fecha_solicitud: string }
+interface Solic { id_solicitud: number; empresa: string; nombre_proyecto: string | null; estatus: string; fecha_solicitud: string; respuesta?: string | null }
 
 export function AlumnoCatalogoPage() {
   const cat = useCarga(() => api.get<CatEmpresa[]>('/alumno/catalogo'))
@@ -162,6 +163,7 @@ export function AlumnoCatalogoPage() {
         <Table rows={sol.datos ?? []} rowKey={(s) => String(s.id_solicitud)} emptyMessage="Aún no has enviado solicitudes." columns={[
           { header: 'Unidad económica', render: (s) => s.empresa }, { header: 'Iniciativa', render: (s) => s.nombre_proyecto ?? '—' },
           { header: 'Fecha', render: (s) => fechaCorta(s.fecha_solicitud) }, { header: 'Estatus', render: (s) => <Badge>{s.estatus}</Badge> },
+          { header: 'Respuesta', className: 'whitespace-normal max-w-xs', render: (s) => s.respuesta ?? '—' },
           { header: '', render: (s) => (['PENDIENTE', 'EN_PROCESO'].includes(s.estatus) ? <button type="button" className="text-red-600 hover:underline" onClick={() => setPorCancelar(s)}>Cancelar</button> : null) },
         ]} />
       </Card>
@@ -173,6 +175,33 @@ export function AlumnoCatalogoPage() {
         <p className="mt-2 text-sm text-slate-500">Si cambias de opinión, tendrás que enviar una nueva solicitud.</p>
       </Modal>
     </div>
+  )
+}
+
+// Con iniciativa, el nombre del proyecto es el de la unidad económica; sin iniciativa lo escribe el alumno.
+function NombreProyecto({ d, alGuardar }: { d: DetalleAsignacion; alGuardar: () => void }) {
+  const [nombre, setNombre] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const guardar = async () => {
+    setErr(null)
+    setGuardando(true)
+    try { await api.put(`/asignaciones/${d.id_asignacion}/proyecto`, { nombre_proyecto: nombre }); setNombre(null); alGuardar() } catch (e) { setErr(mensajeError(e)) } finally { setGuardando(false) }
+  }
+  return (
+    <>
+      <div className="flex items-center gap-1">
+        <p className="min-w-0 break-words font-medium">{d.proyecto ?? 'Sin iniciativa'}</p>
+        {d.proyecto_editable && <BotonIcono icono="lapiz" etiqueta="Modificar el nombre del proyecto" onClick={() => { setErr(null); setNombre(d.proyecto ?? '') }} />}
+      </div>
+      {d.proyecto_editable && !d.proyecto && <p className="text-xs text-slate-500">Escribe el nombre de tu proyecto; aparecerá en tus formatos.</p>}
+      <Modal open={nombre !== null} title="Nombre del proyecto" onClose={() => !guardando && setNombre(null)} footer={<><Button variant="ghost" disabled={guardando} onClick={() => setNombre(null)}>Cancelar</Button><Button disabled={guardando || !nombre?.trim()} onClick={guardar}>Guardar</Button></>}>
+        <div className="space-y-3">
+          <Campo label="Nombre del proyecto"><input className={inputCls} maxLength={250} value={nombre ?? ''} onChange={(e) => setNombre(e.target.value)} /></Campo>
+          {err && <Alerta>{err}</Alerta>}
+        </div>
+      </Modal>
+    </>
   )
 }
 
@@ -188,7 +217,7 @@ export function AlumnoEstanciaPage() {
       <Titulo sub={`${d.programa} · escala de evaluación versión ${d.version}`}>Mi estancia — {d.empresa}</Titulo>
       <div className="grid gap-4 sm:grid-cols-2">
         <Card title="Proyecto y horario">
-          <p className="font-medium">{d.proyecto ?? 'Sin proyecto'}</p>
+          <NombreProyecto d={d} alGuardar={det.recargar} />
           <p className="text-sm text-slate-500">Cuatrimestre {d.cuatrimestre}º · Días: {d.dias_asistencia ?? '—'} · Horario: {d.horario ?? '—'}</p>
         </Card>
         <Card title="Mentores (contacto)">

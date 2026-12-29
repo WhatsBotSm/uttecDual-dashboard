@@ -26,6 +26,7 @@ const navPorRol: Record<Rol, NavItem[]> = {
   MENTOR_UE: [
     { to: '/mentor-ue', label: 'Alumnos asignados', modulo: 'alumnos', end: true },
     // Sin módulo propio en cat_user para no actualizar las cuentas ya creadas; lo ve todo Mentor de UE
+    { to: '/mentor-ue/solicitudes', label: 'Solicitudes de alumnos', modulo: 'alumnos' },
     { to: '/mentor-ue/empresa', label: 'Mi unidad económica', modulo: 'alumnos' },
     { to: '/perfil', label: 'Mi perfil', modulo: 'perfil' },
   ],

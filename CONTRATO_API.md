@@ -41,10 +41,15 @@ La cuenta vive en personal y el perfil académico en academy:
 - Alumnos: GET/POST `/enlace/alumnos` (academy: perfil académico; se cruza con `/enlace/usuarios` por `id_persona`)
 - GET `/enlace/mentores` (`activo`: si la cuenta del mentor está activa; solo un Mentor de UE activo recibe alumnos)
 - Solicitudes: GET `/enlace/solicitudes?estatus=` · PUT `/enlace/solicitudes/:id`
+- PUT `/enlace/solicitudes/:id/entrevista-ue` `{ acepta, respuesta? }`: resultado de la entrevista con la unidad económica
 - GET `/enlace/alumnos-sin-asignar`
 - Asignaciones: GET/POST `/enlace/asignaciones` · PUT `/enlace/asignaciones/:id/mentores` · PUT `/enlace/asignaciones/:id/estatus`
 
+## Unidad Económica (`/api/mentor-ue`)
+- GET `/mentor-ue/solicitudes?estatus=` · PUT `/mentor-ue/solicitudes/:id` `{ acepta, respuesta? }` (respuesta obligatoria si no acepta; solo alumnos APTO y las ya respondidas)
+
 ## Compartidas (`/api`)
+- PUT `/asignaciones/:id/proyecto` `{ nombre_proyecto }` (alumno, solo sin iniciativa: `proyecto_editable`)
 - GET `/mis-asignaciones` · GET `/asignaciones/:id`
 - Formatos: GET/PUT `/formatos/:id` · POST `/formatos/:id/enviar` · PUT `/formatos/:id/revisar` · GET `/revision?estatus=` · GET `/formatos/:id/imprimible`
 - Actividades: GET/POST `/asignaciones/:id/actividades` · PUT/DELETE `/actividades/:id`

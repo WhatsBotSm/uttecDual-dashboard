@@ -50,7 +50,7 @@ function DatosBase({ d }: { d: Imprimible }) {
   const a = d.asignacion
   return (
     <section className="grid grid-cols-2 gap-x-4 gap-y-1 border border-slate-300 p-2">
-      <Dato k="Nombre del Proyecto o Plan de Rotación" v={d.iniciativa?.nombre_proyecto ?? '—'} span={2} />
+      <Dato k="Nombre del Proyecto o Plan de Rotación" v={d.asignacion.proyecto ?? '—'} span={2} />
       <Dato k="Unidad Económica" v={d.empresa.razon_social} span={2} />
       <Dato k="Institución Educativa" v={d.programa.institucion_educativa} />
       <Dato k="Programa Educativo" v={`${d.programa.nombre_carrera} (versión ${d.programa.version})`} />
@@ -142,7 +142,7 @@ function FormatoL({ d }: { d: Imprimible }) {
       <DatosBase d={d} />
       <Barra>Responsables</Barra>
       <section className="grid grid-cols-2 gap-x-4 gap-y-1 border border-slate-300 p-2">
-        <Dato k="Nombre del Plan de Rotación" v={txt(c.nombre_plan ?? d.iniciativa?.nombre_proyecto)} span={2} />
+        <Dato k="Nombre del Plan de Rotación" v={txt(c.nombre_plan ?? d.asignacion.proyecto)} span={2} />
         <Dato k="Mentor Académico" v={d.asignacion.mentor_academico?.nombre_completo ?? '—'} />
         <Dato k="Mentor de la Unidad Económica" v={d.asignacion.mentor_ue?.nombre_completo ?? '—'} />
       </section>
@@ -174,7 +174,7 @@ function FormatoM({ d }: { d: Imprimible }) {
             <Dato k="Unidad Económica" v={d.empresa.razon_social} span={2} />
             <Dato k="Programa Educativo" v={d.programa.nombre_carrera} />
             <Dato k="Cuatrimestre" v={txt(p?.cuatrimestre ?? d.asignacion.cuatrimestre)} />
-            <Dato k="Plan de Rotación" v={d.iniciativa?.nombre_proyecto ?? '—'} />
+            <Dato k="Plan de Rotación" v={d.asignacion.proyecto ?? '—'} />
             <Dato k="Puesto de Aprendizaje" v={txt(p?.nombre)} />
             <Dato k="Mentor de la UE" v={d.asignacion.mentor_ue?.nombre_completo ?? '—'} />
             <Dato k="Mentor Académico" v={d.asignacion.mentor_academico?.nombre_completo ?? '—'} />
@@ -210,7 +210,7 @@ function FormatoN({ d }: { d: Imprimible }) {
         <Dato k="Número de Reporte" v={txt(c.numero_reporte)} />
         <Dato k="Fecha de Elaboración" v={fecha(c.fecha_elaboracion)} />
         <Dato k="Periodo del Reporte" v={`${fecha(c.periodo_inicio)} al ${fecha(c.periodo_fin)}`} span={2} />
-        <Dato k="Nombre del Proyecto o Plan de Rotación" v={txt(c.nombre_proyecto ?? d.iniciativa?.nombre_proyecto)} span={2} />
+        <Dato k="Nombre del Proyecto o Plan de Rotación" v={txt(c.nombre_proyecto ?? d.asignacion.proyecto)} span={2} />
         <Dato k="Unidad Económica" v={d.empresa.razon_social} span={2} />
         <Dato k="Institución Educativa" v={d.programa.institucion_educativa} />
         <Dato k="Programa Educativo" v={d.programa.nombre_carrera} />

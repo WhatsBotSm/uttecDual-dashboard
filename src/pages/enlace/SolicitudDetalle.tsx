@@ -37,6 +37,7 @@ interface SolicitudHist { id_solicitud: number; empresa: string; nombre_proyecto
 interface Detalle extends Evaluaciones {
   solicitud: {
     id_solicitud: number; id_alumno: number; estatus: string; notas: string | null; fecha_solicitud: string; fecha_actualizacion: string | null
+    respuesta?: string | null; fecha_respuesta?: string | null
     empresa: string; empresa_direccion: string | null; empresa_telefono: string | null; empresa_horarios: string | null; empresa_apoyos: string | null
     nombre_proyecto: string | null; iniciativa_descripcion: string | null
   }
@@ -54,6 +55,12 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
   )
 }
 
+// Sexta evaluación: la entrevista con la unidad económica. No usa la escala ni entra al promedio: su resultado es
+// el de la solicitud, que responde el Mentor de UE o registra el Enlace cuando el alumno se lo notifica.
+const ENTREVISTA_UE = 'ENTREVISTA_UE'
+const resultadoEntrevista = (s: Detalle['solicitud']): 'ACEPTADO' | 'NO ACEPTADO' | null =>
+  s.estatus === 'ACEPTADA' ? 'ACEPTADO' : s.estatus === 'RECHAZADA' || (s.estatus === 'CANCELADA' && s.fecha_respuesta) ? 'NO ACEPTADO' : null
+
 const textoNivel = (n: { codigo: string; nombre: string; valor: number }) => `${n.codigo} — ${n.nombre} (${n.valor})`
 
 export function EnlaceSolicitudDetallePage() {
@@ -64,6 +71,7 @@ export function EnlaceSolicitudDetallePage() {
   const [quitar, setQuitar] = useState<EvaluacionIngreso | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [errModal, setErrModal] = useState<string | null>(null)
+  const [entrevista, setEntrevista] = useState<{ acepta: '' | 'si' | 'no'; respuesta: string } | null>(null)
   const progs = useCarga(() => api.get<ProgramaOpt[]>('/auth/programas'))
   const [cambio, setCambio] = useState<{ id_programa: string; cuatrimestre: string; razon: string } | null>(null)
 
@@ -93,9 +101,27 @@ export function EnlaceSolicitudDetallePage() {
     setMsg(null)
     try {
       await api.put(`/enlace/solicitudes/${s.id_solicitud}`, { estatus })
-      det.setDatos({ ...d, solicitud: { ...s, estatus } })
+      det.setDatos({ ...d, solicitud: { ...s, estatus, respuesta: null, fecha_respuesta: null } })
       setMsg({ tipo: 'ok', texto: `Estatus de la solicitud: ${estatus.replace('_', ' ')}.` })
     } catch (e) { setMsg({ tipo: 'error', texto: mensajeError(e) }) }
+  }
+
+  const resultadoUe = resultadoEntrevista(s)
+  const filas: EvaluacionIngreso[] = [...d.evaluaciones, {
+    tipo: ENTREVISTA_UE, nombre: 'Entrevista con la unidad económica', estatus: resultadoUe ? 'EVALUADO' : 'PENDIENTE',
+    calificacion: null, observaciones: s.respuesta ?? null, fecha_registro: resultadoUe ? s.fecha_respuesta ?? s.fecha_actualizacion : null,
+  }]
+  const guardarEntrevista = async () => {
+    if (!entrevista) return
+    setErrModal(null)
+    setGuardando(true)
+    try {
+      const acepta = entrevista.acepta === 'si'
+      const r = await api.put<{ estatus: string; respuesta: string | null; fecha_respuesta: string | null; fecha_actualizacion: string | null }>(`/enlace/solicitudes/${s.id_solicitud}/entrevista-ue`, { acepta, respuesta: entrevista.respuesta })
+      det.setDatos({ ...d, solicitud: { ...s, estatus: r.estatus, respuesta: r.respuesta, fecha_respuesta: r.fecha_respuesta, fecha_actualizacion: r.fecha_actualizacion } })
+      setMsg({ tipo: 'ok', texto: acepta ? `${s.empresa} aceptó al alumno.` : `${s.empresa} no aceptó al alumno; la solicitud quedó cancelada.` })
+      setEntrevista(null)
+    } catch (e) { setErrModal(mensajeError(e)) } finally { setGuardando(false) }
   }
 
   const guardar = async () => {
@@ -144,12 +170,13 @@ export function EnlaceSolicitudDetallePage() {
       <Alerta tipo={d.dictamen.estatus === 'APTO' ? 'ok' : d.dictamen.estatus === 'NO_APTO' ? 'error' : 'aviso'}>
         <strong>{d.dictamen.estatus === 'APTO' ? 'Apto para Educación Dual' : d.dictamen.estatus === 'NO_APTO' ? 'No apto para Educación Dual — no puede continuar con el proceso' : 'Evaluaciones de ingreso en curso'}.</strong>{' '}
         {d.dictamen.motivo}
-        {d.dictamen.estatus === 'PENDIENTE' && ' La solicitud solo puede aceptarse cuando todas estén registradas y el alumno resulte apto.'}
+        {d.dictamen.estatus === 'APTO' && !a.asignado && !resultadoUe && ' Asignación pendiente: falta que la unidad económica lo acepte.'}
+        {d.dictamen.estatus === 'PENDIENTE' && ' La unidad económica verá la solicitud cuando todas estén registradas y el alumno resulte apto.'}
       </Alerta>
-      {/* Apto y sin estancia activa: ya puede asignarse a una unidad económica */}
-      {d.dictamen.estatus === 'APTO' && !a.asignado && !['RECHAZADA', 'CANCELADA'].includes(s.estatus) && (
+      {/* Apto, aceptado por la unidad económica y sin estancia activa: ya puede asignarse */}
+      {d.dictamen.estatus === 'APTO' && !a.asignado && s.estatus === 'ACEPTADA' && (
         <div className="flex flex-col gap-3 rounded-md border border-brand-200 bg-brand-50 p-4 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between">
-          <p><strong>El alumno ya puede asignarse a una unidad económica.</strong> Concluyó satisfactoriamente sus evaluaciones de ingreso.</p>
+          <p><strong>El alumno ya puede asignarse a {s.empresa}.</strong> Acreditó sus evaluaciones de ingreso y la unidad económica lo aceptó.</p>
           <Link to={`/enlace/asignaciones?alumno=${s.id_alumno}`} className="inline-flex shrink-0 items-center justify-center rounded-md bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700">Asignar a unidad económica →</Link>
         </div>
       )}
@@ -189,19 +216,23 @@ export function EnlaceSolicitudDetallePage() {
         title="Evaluaciones de ingreso"
         subtitle={<>Escala del plan {version ?? '—'}: {d.escala.map((n) => `${n.codigo} ${n.nombre} (${n.valor})`).join(' · ') || 'sin escala registrada'}</>}
         actions={<div className="text-right text-sm">
-          <p className="font-semibold text-slate-900">{d.resumen.evaluadas} de {d.resumen.total} registradas</p>
+          <p className="font-semibold text-slate-900">{filas.filter((e) => e.estatus === 'EVALUADO').length} de {filas.length} registradas</p>
           {d.resumen.promedio !== null && <p className="text-slate-500">Promedio: {d.resumen.promedio}{d.dictamen.minimo ? ` · mínimo ${d.dictamen.minimo.codigo} (${d.dictamen.minimo.valor})` : ''}</p>}
         </div>}
       >
-        <p className="mb-3 text-xs text-slate-500">Registra SE (Sin Evaluación) si el alumno no presentó alguna. Una evaluación con NA lo hace no apto; con todas registradas, el promedio debe alcanzar SA (plan 2020) o R (plan 2024).</p>
-        <Table rows={d.evaluaciones} rowKey={(e) => e.tipo} columns={[
+        <p className="mb-3 text-xs text-slate-500">Registra SE (Sin Evaluación) si el alumno no presentó alguna. Una evaluación con NA lo hace no apto; con todas registradas, el promedio debe alcanzar SA (plan 2020) o R (plan 2024). La entrevista con la unidad económica no entra al promedio: registra si aceptó al alumno.</p>
+        <Table rows={filas} rowKey={(e) => e.tipo} columns={[
           { header: 'Evaluación', render: (e) => <span className="font-medium text-slate-900">{e.nombre}</span> },
           { header: 'Estatus', render: (e) => <Badge>{e.estatus}</Badge> },
-          { header: 'Calificación', render: (e) => (e.calificacion ? <span className={e.calificacion.codigo === 'NA' ? 'font-semibold text-red-700' : ''}>{textoNivel(e.calificacion)}</span> : '—') },
+          { header: 'Calificación', render: (e) => (e.tipo === ENTREVISTA_UE ? (resultadoUe ? <Badge tone={resultadoUe === 'ACEPTADO' ? 'green' : 'red'}>{resultadoUe}</Badge> : '—') : e.calificacion ? <span className={e.calificacion.codigo === 'NA' ? 'font-semibold text-red-700' : ''}>{textoNivel(e.calificacion)}</span> : '—') },
           { header: 'Observaciones', className: 'whitespace-normal max-w-xs', render: (e) => e.observaciones ?? '—' },
           { header: 'Registro', render: (e) => fechaCorta(e.fecha_registro) },
           { header: '', render: (e) => (
-            e.calificacion ? (
+            e.tipo === ENTREVISTA_UE ? (a.asignado ? null : resultadoUe
+              ? <BotonIcono icono="lapiz" etiqueta="Modificar resultado de la entrevista" onClick={() => { setErrModal(null); setEntrevista({ acepta: resultadoUe === 'ACEPTADO' ? 'si' : 'no', respuesta: s.respuesta ?? '' }) }} />
+              : d.dictamen.estatus !== 'APTO' ? <span className="text-xs text-slate-500">Disponible al pasar las demás evaluaciones</span>
+              : <button type="button" className="text-brand-600 hover:underline" onClick={() => { setErrModal(null); setEntrevista({ acepta: '', respuesta: '' }) }}>Registrar resultado</button>
+            ) : e.calificacion ? (
               <span className="flex gap-1">
                 <BotonIcono icono="lapiz" etiqueta="Modificar calificación" disabled={!d.escala.length} onClick={() => {
                   setErrModal(null)
@@ -254,6 +285,26 @@ export function EnlaceSolicitudDetallePage() {
             </Campo>
             <Campo label="Observaciones (opcional)">
               <textarea className={inputCls} rows={3} maxLength={2000} value={editar.observaciones} onChange={(e) => setEditar({ ...editar, observaciones: e.target.value })} />
+            </Campo>
+            {errModal && <Alerta>{errModal}</Alerta>}
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!entrevista} title="Entrevista con la unidad económica" onClose={() => !guardando && setEntrevista(null)} footer={<>
+        <Button variant="ghost" disabled={guardando} onClick={() => setEntrevista(null)}>Cancelar</Button>
+        <Button disabled={guardando || !entrevista?.acepta || (entrevista.acepta === 'no' && !entrevista.respuesta.trim())} onClick={guardarEntrevista}>{guardando ? 'Guardando…' : 'Guardar resultado'}</Button>
+      </>}>
+        {entrevista && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">{a.persona?.nombre_completo} · {s.empresa}</p>
+            <Campo label="Resultado" ayuda="Regístralo cuando el alumno te notifique si fue aceptado.">
+              <select className={inputCls} value={entrevista.acepta} onChange={(e) => setEntrevista({ ...entrevista, acepta: e.target.value as '' | 'si' | 'no' })}>
+                <option value="">Selecciona…</option><option value="si">Aceptado</option><option value="no">No aceptado</option>
+              </select>
+            </Campo>
+            <Campo label={entrevista.acepta === 'no' ? 'Motivo (obligatorio)' : 'Observaciones (opcional)'} ayuda="Lo verá el alumno.">
+              <textarea className={inputCls} rows={3} maxLength={2000} value={entrevista.respuesta} onChange={(e) => setEntrevista({ ...entrevista, respuesta: e.target.value })} />
             </Campo>
             {errModal && <Alerta>{errModal}</Alerta>}
           </div>
