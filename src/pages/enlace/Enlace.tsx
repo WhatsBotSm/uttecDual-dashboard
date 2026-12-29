@@ -110,7 +110,7 @@ const DICTAMEN: Record<EstatusDictamen, { texto: string; tone: 'green' | 'red' |
   APTO: { texto: 'APTO', tone: 'green' }, NO_APTO: { texto: 'NO APTO', tone: 'red' }, PENDIENTE: { texto: 'EVALUACIONES PENDIENTES', tone: 'amber' },
 }
 interface EmpresaLite { id_empresa: number; razon_social: string; cupo_actual: number; activo: boolean; iniciativas: { id_iniciativa_empresa: number; nombre_proyecto: string }[] }
-interface MentorLite { id_personal_dual: number; tipo: string; id_empresa: number | null; nombre_completo: string }
+interface MentorLite { id_personal_dual: number; tipo: string; id_empresa: number | null; nombre_completo: string; activo?: boolean }
 interface AsigLite { id_asignatura: number; clave: string; nombre: string; ubicacion: string | null; ambito_evaluacion: 'IE' | 'UE' | null }
 
 const filtroCls = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-auto'
@@ -162,7 +162,8 @@ export function EnlaceAsignacionesPage() {
   const empresaAceptada = aceptado ? conCupo.find((e) => e.id_empresa === modal?.empresa_solicitada) : undefined
   const emp = empresaAceptada ?? conCupo.find((e) => String(e.id_empresa) === f.id_empresa)
   // El Mentor de UE es el de la unidad económica; el Enlace no lo elige
-  const mentorUe = emp && mentores.datos?.find((m) => m.tipo === 'MENTOR_UE' && m.id_empresa === emp.id_empresa)
+  // y solo cuenta el primero con cuenta activa, igual que en api-svc-academy (activo falta si api-svc-personal no está al día)
+  const mentorUe = emp && mentores.datos?.find((m) => m.tipo === 'MENTOR_UE' && m.id_empresa === emp.id_empresa && m.activo !== false)
   const academicos = mentores.datos?.filter((m) => m.tipo === 'MENTOR_ACADEMICO') ?? []
   const materiasCuatri = materiasDe(materias, f.cuatrimestre)
   const cuatrimestres = modal ? Array.from({ length: Math.max(1, ultimoCuatrimestre(modal.version) - modal.cuatrimestre_actual) }, (_, i) => modal.cuatrimestre_actual + 1 + i) : []
@@ -291,7 +292,7 @@ export function EnlaceAsignacionesPage() {
           <Campo label="Mentor de la UE" ayuda="Es el mentor registrado de la unidad económica; no se puede cambiar.">
             <input className={inputCls} value={mentorUe?.nombre_completo ?? ''} placeholder={emp ? 'Sin mentor registrado' : 'Elige la unidad económica'} disabled />
           </Campo>
-          {emp && mentores.datos && !mentorUe && <Alerta tipo="aviso">{emp.razon_social} no tiene un Mentor de UE. Crea su cuenta en <Link to="/enlace/personas" className="font-medium underline">Personas y cuentas</Link> para poder asignar al alumno.</Alerta>}
+          {emp && mentores.datos && !mentorUe && <Alerta tipo="aviso">{emp.razon_social} no tiene un Mentor de UE con cuenta activa. Crea o activa su cuenta en <Link to="/enlace/personas" className="font-medium underline">Personas y cuentas</Link> para poder asignar al alumno.</Alerta>}
           <Campo label="Mentor Académico"><select className={inputCls} value={f.id_personal_dual} onChange={(e) => setF({ ...f, id_personal_dual: e.target.value })}><option value="">Por asignar</option>{academicos.map((m) => <option key={m.id_personal_dual} value={m.id_personal_dual}>{m.nombre_completo}</option>)}</select></Campo>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Campo label="Cuatrimestre a cursar" ayuda={`Actualmente cursa ${modal.cuatrimestre_actual}º.`}>
