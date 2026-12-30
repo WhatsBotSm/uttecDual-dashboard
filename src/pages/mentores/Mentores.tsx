@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
+import { Avatar, BotonesContacto } from '../../components/Contacto'
 import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
-import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../../components/ui'
+import { Alerta, Campo, Cargando, Dato, Titulo, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
 import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import type { AsignacionResumen, DetalleAsignacion, Escala, EstatusEvaluacion, EstatusFormato } from '../../lib/types'
@@ -173,10 +174,40 @@ function CierreCuatrimestre({ idAsignacion, idFormatoO }: { idAsignacion: number
 }
 
 function Cabecera({ d }: { d: DetalleAsignacion }) {
+  const seccion = 'mb-3 text-sm font-semibold text-slate-900'
   return (
-    <div>
-      <Titulo sub={`Matrícula ${d.matricula} · ${d.programa} (versión ${d.version}) · ${d.empresa} · Cuatrimestre ${d.cuatrimestre}º`}>{d.alumno?.nombre_completo}</Titulo>
-      <p className="mt-1 text-xs text-slate-500">Contacto del alumno: {d.alumno?.correo} {d.alumno?.telefono ?? ''} · Materias: {d.asignaturas.map((a) => a.clave).join(', ')}</p>
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Avatar nombre={d.alumno?.nombre_completo} />
+        <Titulo sub={`Matrícula ${d.matricula}`}>{d.alumno?.nombre_completo ?? 'Alumno'}</Titulo>
+      </div>
+      <Card title="Información del alumno">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <section className="lg:col-span-2">
+            <h4 className={seccion}>Estancia</h4>
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <Dato etiqueta="Programa Educativo">{d.programa}</Dato>
+              <Dato etiqueta="Plan de estudios">{d.version}</Dato>
+              <Dato etiqueta="Unidad económica">{d.empresa}</Dato>
+              <Dato etiqueta="Proyecto">{d.proyecto ?? 'Por definir'}</Dato>
+              <Dato etiqueta="Cuatrimestre de la estancia">{`${d.cuatrimestre}º`}</Dato>
+              <Dato etiqueta="Días y horario">{[d.dias_asistencia, d.horario].filter(Boolean).join(' · ')}</Dato>
+            </dl>
+          </section>
+          <section>
+            <h4 className={seccion}>Contacto</h4>
+            {d.alumno ? <BotonesContacto persona={d.alumno} /> : <p className="text-sm text-slate-500">Sin datos de contacto.</p>}
+          </section>
+        </div>
+        <section className="mt-5 border-t border-slate-100 pt-4">
+          <h4 className={seccion}>Materias de la estancia ({d.asignaturas.length})</h4>
+          {d.asignaturas.length === 0 ? <p className="text-sm text-slate-500">Sin materias registradas.</p> : (
+            <ul className="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
+              {d.asignaturas.map((a) => <li key={a.id_asignatura} className="min-w-0 rounded-md border border-slate-200 px-3 py-2"><span className="block text-xs font-medium text-slate-500">{a.clave}</span><span className="block break-words text-slate-900">{a.nombre}</span></li>)}
+            </ul>
+          )}
+        </section>
+      </Card>
     </div>
   )
 }

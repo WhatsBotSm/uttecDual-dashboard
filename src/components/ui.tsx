@@ -13,6 +13,15 @@ export function Campo({ label, children, ayuda }: { label: string; children: Rea
   )
 }
 
+export function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
+      <dd className="mt-0.5 break-words text-sm text-slate-900">{children || '—'}</dd>
+    </div>
+  )
+}
+
 // Ícono «?» que muestra una explicación al pasar el mouse o al enfocarlo con el teclado (o tocarlo en el celular).
 export function Ayuda({ texto }: { texto: string }) {
   return (

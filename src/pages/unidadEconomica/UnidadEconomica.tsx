@@ -5,9 +5,35 @@ import { Modal } from '../../components/Modal'
 import { Badge } from '../../components/Badge'
 import { Alerta, BotonIcono, Campo, Cargando, Titulo, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
+import { alternarApoyo, leerApoyos, textoMonto, TIPOS_APOYO, type Apoyos } from '../../lib/apoyos'
 
 export interface Iniciativa { id_iniciativa_empresa: number; nombre_proyecto: string; descripcion: string | null; cupo_por_iniciativa: number; objetivo_proyecto: string | null; duracion: string | null; fecha_inicio: string | null; fecha_fin: string | null }
 export interface Empresa { id_empresa: number; razon_social: string; direccion: string | null; telefono: string | null; cupo_total_alumno: number; cupo_actual: number; apoyos: string | null; horarios: string | null; monto: string | null; activo: boolean; iniciativas: Iniciativa[] }
+
+const CUPO_MAXIMO = 10 // academy valida lo mismo
+
+// Combo de selección múltiple: se despliega en su lugar para no recortarse dentro del modal
+function ComboApoyos({ valor, onChange }: { valor: Apoyos; onChange: (a: Apoyos) => void }) {
+  const [abierto, setAbierto] = useState(false)
+  const elegidos = TIPOS_APOYO.filter(([t]) => valor.tipos.includes(t)).map(([, l]) => l)
+  return (
+    <div>
+      <button type="button" aria-label="Tipos de apoyo" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={`${inputCls} flex items-center justify-between gap-2 bg-white text-left`}>
+        <span className={elegidos.length ? '' : 'text-slate-500'}>{elegidos.join(', ') || 'Selecciona…'}</span><span aria-hidden="true" className="text-xs text-slate-500">{abierto ? '▲' : '▼'}</span>
+      </button>
+      {abierto && (
+        <div className="mt-1 rounded-md border border-slate-300 p-1">
+          {TIPOS_APOYO.map(([t, l]) => (
+            <label key={t} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-50">
+              <input type="checkbox" checked={valor.tipos.includes(t)} onChange={() => onChange(alternarApoyo(valor, t))} />{l}
+            </label>
+          ))}
+        </div>
+      )}
+      {valor.tipos.includes('OTRO') && <input aria-label="Especifica el otro apoyo" className={`${inputCls} mt-2`} maxLength={200} placeholder="Especifica el otro apoyo" value={valor.otro} onChange={(ev) => onChange({ ...valor, otro: ev.target.value })} />}
+    </div>
+  )
+}
 
 type Msg = { tipo: 'ok' | 'error'; texto: string } | null
 
@@ -16,6 +42,7 @@ type Msg = { tipo: 'ok' | 'error'; texto: string } | null
 export function UnidadEconomicaPage() {
   const emp = useCarga(() => api.get<Empresa>('/mentor-ue/empresa'))
   const [e, setE] = useState<Partial<Empresa> | null>(null)
+  const [apoyos, setApoyos] = useState<Apoyos>({ tipos: [], otro: '' })
   const [ini, setIni] = useState<Partial<Iniciativa> | null>(null)
   const [borrar, setBorrar] = useState<Iniciativa | null>(null)
   const [msg, setMsg] = useState<Msg>(null)
@@ -32,7 +59,7 @@ export function UnidadEconomicaPage() {
     setGuardando(true)
     try { await accion(); setMsg({ tipo: 'ok', texto: ok }) } catch (z) { setErr(mensajeError(z)) } finally { setGuardando(false) }
   }
-  const guardarEmpresa = () => ejecutar(async () => { emp.setDatos(await api.put<Empresa>('/mentor-ue/empresa', e)); setE(null) }, 'Información de la unidad económica actualizada.')
+  const guardarEmpresa = () => ejecutar(async () => { emp.setDatos(await api.put<Empresa>('/mentor-ue/empresa', { ...e, apoyos: apoyos.tipos, apoyo_otro: apoyos.otro })); setE(null) }, 'Información de la unidad económica actualizada.')
   const guardarIni = () => ejecutar(async () => {
     if (ini?.id_iniciativa_empresa) await api.put(`/mentor-ue/iniciativas/${ini.id_iniciativa_empresa}`, ini)
     else await api.post('/mentor-ue/iniciativas', ini)
@@ -49,12 +76,13 @@ export function UnidadEconomicaPage() {
     <div className="space-y-6">
       <Titulo sub="Solo tu unidad económica captura y modifica esta información; el Enlace de Educación Dual la consulta.">Mi unidad económica</Titulo>
       {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
-      <Card title={x.razon_social} actions={<div className="flex items-center gap-2"><Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVA' : 'INACTIVA'}</Badge><BotonIcono icono="lapiz" etiqueta="Modificar información" onClick={() => { setErr(null); setE(x) }} /></div>}>
+      <Card title={x.razon_social} actions={<div className="flex items-center gap-2"><Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVA' : 'INACTIVA'}</Badge><BotonIcono icono="lapiz" etiqueta="Modificar información" onClick={() => { setErr(null); setApoyos(leerApoyos(x.apoyos)); setE(x) }} /></div>}>
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Dirección</dt><dd>{x.direccion ?? '—'}</dd></div>
           <div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Teléfono</dt><dd>{x.telefono ?? '—'}</dd></div>
           <div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Horarios</dt><dd>{x.horarios ?? '—'}</dd></div>
-          <div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Apoyos</dt><dd>{x.apoyos ?? '—'}{x.monto ? ` · $${x.monto}` : ''}</dd></div>
+          <div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Apoyos</dt><dd>{x.apoyos ?? '—'}</dd></div>
+          <div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Monto del apoyo</dt><dd>{textoMonto(x.apoyos, x.monto)}</dd></div>
           <div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Cupo</dt><dd><strong>{x.cupo_actual}</strong> disponible de {x.cupo_total_alumno}</dd></div>
         </dl>
         {!x.activo && <div className="mt-3"><Alerta tipo="aviso">El Enlace de Educación Dual desactivó tu unidad económica; los alumnos no la ven en el catálogo.</Alerta></div>}
@@ -76,13 +104,18 @@ export function UnidadEconomicaPage() {
         ) : <p className="text-sm text-slate-500">Aún no registras iniciativas. Los alumnos pueden solicitar tu unidad económica sin elegir una.</p>}
       </Card>
 
-      <Modal open={!!e} title="Modificar información de la unidad económica" onClose={() => !guardando && setE(null)} footer={<><Button variant="ghost" disabled={guardando} onClick={() => setE(null)}>Cancelar</Button><Button disabled={guardando || !e?.razon_social} onClick={guardarEmpresa}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button></>}>
+      <Modal open={!!e} title="Modificar información de la unidad económica" onClose={() => !guardando && setE(null)} footer={<><Button variant="ghost" disabled={guardando} onClick={() => setE(null)}>Cancelar</Button><Button disabled={guardando || !e?.razon_social || Number(e.cupo_total_alumno) > CUPO_MAXIMO || (apoyos.tipos.includes('OTRO') && !apoyos.otro.trim())} onClick={guardarEmpresa}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button></>}>
         <div className="space-y-3">
           <Campo label="Razón social"><input className={inputCls} value={e?.razon_social ?? ''} onChange={s('razon_social')} /></Campo>
           <Campo label="Dirección"><input className={inputCls} value={e?.direccion ?? ''} onChange={s('direccion')} /></Campo>
-          <div className="grid gap-3 sm:grid-cols-2"><Campo label="Teléfono"><input className={inputCls} value={e?.telefono ?? ''} onChange={s('telefono')} /></Campo><Campo label="Cupo total de alumnos"><input className={inputCls} type="number" min={0} value={e?.cupo_total_alumno ?? 0} onChange={s('cupo_total_alumno')} /></Campo></div>
-          <div className="grid gap-3 sm:grid-cols-2"><Campo label="Horarios"><input className={inputCls} value={e?.horarios ?? ''} onChange={s('horarios')} /></Campo><Campo label="Monto del apoyo"><input className={inputCls} type="number" value={e?.monto ?? ''} onChange={s('monto')} /></Campo></div>
-          <Campo label="Apoyos"><input className={inputCls} value={e?.apoyos ?? ''} onChange={s('apoyos')} /></Campo>
+          <div className="grid gap-3 sm:grid-cols-2"><Campo label="Teléfono"><input className={inputCls} value={e?.telefono ?? ''} onChange={s('telefono')} /></Campo><Campo label="Cupo total de alumnos" ayuda={`Máximo ${CUPO_MAXIMO} alumnos.`}><input className={inputCls} type="number" min={0} max={CUPO_MAXIMO} value={e?.cupo_total_alumno ?? 0} onChange={s('cupo_total_alumno')} /></Campo></div>
+          <Campo label="Horarios"><input className={inputCls} value={e?.horarios ?? ''} onChange={s('horarios')} /></Campo>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo label="Tipos de apoyo"><ComboApoyos valor={apoyos} onChange={(a) => { setApoyos(a); if (a.tipos.includes('NINGUNO')) setE({ ...e, monto: null }) }} /></Campo>
+            <Campo label="Monto del apoyo">{apoyos.tipos.includes('NINGUNO')
+              ? <input className={inputCls} value="N/A" disabled />
+              : <input className={inputCls} type="number" min={0} value={e?.monto ?? ''} onChange={s('monto')} />}</Campo>
+          </div>
           {err && <Alerta>{err}</Alerta>}
         </div>
       </Modal>

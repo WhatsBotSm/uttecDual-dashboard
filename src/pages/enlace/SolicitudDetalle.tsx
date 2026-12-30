@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
-import { Alerta, BotonIcono, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
+import { Alerta, BotonIcono, Campo, Cargando, Dato, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
 import { ajustarCuatrimestre, etiquetaPrograma, SelectCuatrimestre } from '../../components/PerfilAcademico'
 import type { PerfilAlumno, ProgramaOpt } from '../../lib/types'
@@ -44,15 +44,6 @@ interface Detalle extends Evaluaciones {
   alumno: PerfilAlumno & { persona: { nombre_completo: string; correo: string; telefono: string | null; id_externo: string | null } | null }
   historial: SolicitudHist[]
   cambios_programa: CambioPrograma[]
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
-      <dd className="mt-0.5 break-words text-sm text-slate-900">{children || '—'}</dd>
-    </div>
-  )
 }
 
 // Sexta evaluación: la entrevista con la unidad económica. No usa la escala ni entra al promedio: su resultado es

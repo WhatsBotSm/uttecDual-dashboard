@@ -22,7 +22,7 @@ La cuenta vive en personal y el perfil académico en academy:
   la fila sale *Sin perfil académico* con la acción *Completar perfil*.
 
 ## Auth (`/api/auth`)
-- POST `/auth/login` · POST `/auth/registro` · GET/PUT `/auth/me` · PUT `/auth/me/password` · POST `/auth/refresh` · GET `/auth/programas`
+- POST `/auth/login` · POST `/auth/registro` · GET/PUT `/auth/me` (`grado_academico`: solo lo edita el Mentor de UE) · PUT `/auth/me/password` · POST `/auth/refresh` · GET `/auth/programas`
 - El front renueva el token con `/auth/refresh` cuando pasó la mitad de su vigencia (ver `src/lib/api.ts`).
 
 ## Alumno (`/api/alumno`)
@@ -46,6 +46,7 @@ La cuenta vive en personal y el perfil académico en academy:
 - Asignaciones: GET/POST `/enlace/asignaciones` · PUT `/enlace/asignaciones/:id/mentores` · PUT `/enlace/asignaciones/:id/estatus`
 
 ## Unidad Económica (`/api/mentor-ue`)
+- PUT `/mentor-ue/empresa`: `cupo_total_alumno` de 0 a 10; `apoyos` lista de `TRANSPORTE`, `COMEDOR`, `ECONOMICO`, `OTRO` (con `apoyo_otro`) o solo `NINGUNO` (monto N/A)
 - GET / PUT `/mentor-ue/contactos` `{ mentor_academico, responsable }`, cada uno `{ grado_academico, nombre_completo, telefono, correo }` o null
 - GET `/mentor-ue/solicitudes?estatus=` · PUT `/mentor-ue/solicitudes/:id` `{ acepta, respuesta? }` (respuesta obligatoria si no acepta; solo alumnos APTO y las ya respondidas)
 

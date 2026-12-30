@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
 import { ajustarCuatrimestre, etiquetaPrograma, SelectCuatrimestre } from '../components/PerfilAcademico'
-import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../components/ui'
+import { Alerta, Campo, Cargando, Dato, Titulo, inputCls, useCarga } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError, mensajeError } from '../lib/api'
 import type { PerfilAlumno, ProgramaOpt } from '../lib/types'
@@ -12,19 +12,10 @@ interface ContactoUe { grado_academico: string | null; nombre_completo: string |
 type ClaveContacto = 'mentor_academico' | 'responsable'
 type ContactosUe = Record<ClaveContacto, ContactoUe | null>
 type FormContactos = Record<ClaveContacto, Record<keyof ContactoUe, string>>
-const CONTACTOS: [ClaveContacto, string][] = [['mentor_academico', 'Mentor académico'], ['responsable', 'Responsable de la unidad económica']]
+const CONTACTOS: [ClaveContacto, string][] = [['responsable', 'Responsable de la unidad económica'], ['mentor_academico', 'Mentor académico']]
 const aFormulario = (c: ContactoUe | null | undefined) => ({ grado_academico: c?.grado_academico ?? '', nombre_completo: c?.nombre_completo ?? '', telefono: c?.telefono ?? '', correo: c?.correo ?? '' })
 
 type Msg = { tipo: 'ok' | 'error'; texto: string } | null
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
-      <dd className="mt-0.5 break-words text-sm text-slate-900">{children || '—'}</dd>
-    </div>
-  )
-}
 
 export function PerfilPage() {
   const { usuario, refrescar } = useAuth()
@@ -43,7 +34,7 @@ export function PerfilPage() {
   const progs = useCarga(async () => (esAlumno ? api.get<ProgramaOpt[]>('/auth/programas') : []), [esAlumno])
 
   const [editando, setEditando] = useState(false)
-  const [f, setF] = useState({ correo: '', telefono: '', nombre: '', ap: '', am: '', id_programa: '', cuatrimestre: '' })
+  const [f, setF] = useState({ correo: '', telefono: '', nombre: '', ap: '', am: '', grado: '', id_programa: '', cuatrimestre: '' })
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<Msg>(null)
   const [pw, setPw] = useState({ actual: '', nueva: '' })
@@ -60,6 +51,7 @@ export function PerfilPage() {
       nombre: usuario.nombre_pila ?? '',
       ap: usuario.apellido_paterno ?? '',
       am: usuario.apellido_materno ?? '',
+      grado: usuario.grado_academico ?? '',
       id_programa: a ? String(a.id_cat_programa_educativo) : '',
       cuatrimestre: a?.cuatrimestre_actual ? String(a.cuatrimestre_actual) : '',
     })
@@ -76,6 +68,7 @@ export function PerfilPage() {
     try {
       await api.put('/auth/me', {
         correo: f.correo, telefono: f.telefono,
+        ...(esMentorUe ? { grado_academico: f.grado } : {}),
         ...(usuario.datos_de_universidad ? {} : { nombre: f.nombre, apellido_paterno: f.ap, apellido_materno: f.am }),
       })
       if (a && (String(a.id_cat_programa_educativo) !== f.id_programa || String(a.cuatrimestre_actual ?? '') !== f.cuatrimestre)) {
@@ -110,11 +103,13 @@ export function PerfilPage() {
 
       {!editando ? (
         <Card title="Mi información" actions={<Button variant="secondary" onClick={empezarEdicion} disabled={academico.cargando || contactos.cargando}>Modificar mi información</Button>}>
-          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {esMentorUe && <h4 className="mb-3 text-sm font-semibold text-slate-900">Mentor de la unidad económica</h4>}
+          <dl className={`grid gap-4 sm:grid-cols-2 ${esMentorUe ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
+            {esMentorUe && <Dato etiqueta="Grado académico">{usuario.grado_academico}</Dato>}
             <Dato etiqueta="Nombre completo">{usuario.nombre}</Dato>
-            <Dato etiqueta={esAlumno ? 'Matrícula' : 'Identificador'}>{usuario.id_externo}</Dato>
-            <Dato etiqueta="Correo electrónico (usuario)">{usuario.correo}</Dato>
+            {!esMentorUe && <Dato etiqueta={esAlumno ? 'Matrícula' : 'Identificador'}>{usuario.id_externo}</Dato>}
             <Dato etiqueta="Teléfono">{usuario.telefono}</Dato>
+            <Dato etiqueta="Correo electrónico (usuario)">{usuario.correo}</Dato>
             {esAlumno && (academico.cargando ? <Cargando /> : a ? (
               <>
                 <Dato etiqueta="Programa Educativo">{`${a.nombre_carrera}${a.version ? ` (plan ${a.version})` : ''}`}</Dato>
@@ -145,6 +140,10 @@ export function PerfilPage() {
       ) : (
         <Card title="Modificar mi información">
           <form onSubmit={guardar} className="space-y-3">
+            {esMentorUe && <>
+              <h4 className="text-sm font-semibold text-slate-900">Mentor de la unidad económica</h4>
+              <Campo label="Grado académico" ayuda="Aparece junto a tu nombre en los formatos."><input className={inputCls} maxLength={100} placeholder="Ej. Ing., Lic., Mtro." value={f.grado} onChange={(e) => setF({ ...f, grado: e.target.value })} /></Campo>
+            </>}
             {usuario.datos_de_universidad ? (
               <>
                 <Campo label="Nombre completo" ayuda="Se obtiene de los servicios de la Universidad; no se edita aquí.">

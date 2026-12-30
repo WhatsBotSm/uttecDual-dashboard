@@ -8,6 +8,7 @@ import { Table } from '../../components/Table'
 import { Alerta, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
 import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
+import { textoMonto } from '../../lib/apoyos'
 import { MIN_CUATRIMESTRES_DUAL, opcionesDuracionDual, siglasPrograma, ultimoCuatrimestre } from '../../lib/programas'
 import type { AsignacionResumen, FormatoItem } from '../../lib/types'
 import type { Empresa } from '../unidadEconomica/UnidadEconomica'
@@ -343,7 +344,7 @@ export function EnlaceEmpresasPage() {
       {err && alta === null && <Alerta>{err}</Alerta>}
       {cargando ? <Cargando /> : datos?.map((x) => (
         <Card key={x.id_empresa} title={x.razon_social} actions={<div className="flex items-center gap-3"><Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVA' : 'INACTIVA'}</Badge><button type="button" className={`text-sm hover:underline ${x.activo ? 'text-red-600' : 'text-brand-600'}`} onClick={() => alternar(x)}>{x.activo ? 'Desactivar' : 'Activar'}</button></div>}>
-          <p className="text-sm text-slate-600">{x.direccion ?? 'Sin dirección'} · {x.telefono ?? 'Sin teléfono'} · Horario: {x.horarios ?? '—'} · Apoyos: {x.apoyos ?? '—'} · Monto: {x.monto ? `$${x.monto}` : '—'}</p>
+          <p className="text-sm text-slate-600">{x.direccion ?? 'Sin dirección'} · {x.telefono ?? 'Sin teléfono'} · Horario: {x.horarios ?? '—'} · Apoyos: {x.apoyos ?? '—'} · Monto: {textoMonto(x.apoyos, x.monto)}</p>
           <p className="mt-1 text-sm">Cupo: <strong>{x.cupo_actual}</strong> disponible de {x.cupo_total_alumno}</p>
           <div className="mt-3 border-t border-slate-100 pt-3">
             <p className="mb-1 text-sm font-semibold text-slate-700">Iniciativas / proyectos</p>
