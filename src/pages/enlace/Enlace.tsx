@@ -3,12 +3,15 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
+import { Avatar } from '../../components/Contacto'
+import { BarraBusqueda, Paginacion } from '../../components/Listado'
 import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
-import { Alerta, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
+import { Alerta, Campo, Cargando, Dato, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
 import { ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import { textoMonto } from '../../lib/apoyos'
+import { coincide, usePaginas } from '../../lib/listado'
 import { MIN_CUATRIMESTRES_DUAL, opcionesDuracionDual, siglasPrograma, ultimoCuatrimestre } from '../../lib/programas'
 import type { AsignacionResumen, FormatoItem } from '../../lib/types'
 import type { Empresa } from '../unidadEconomica/UnidadEconomica'
@@ -324,11 +327,91 @@ export function EnlaceAsignacionesPage() {
 }
 
 // ---------------- Unidades económicas ----------------
+// Resumida, para recorrer muchas empresas; el resto de la información se abre con «Ver detalles»
+function TarjetaEmpresa({ x, alternar }: { x: Empresa; alternar: () => void }) {
+  const ocupados = Math.max(0, x.cupo_total_alumno - x.cupo_actual)
+  const seccion = 'mb-2 text-sm font-semibold text-slate-900'
+  const [abierta, setAbierta] = useState(false)
+  return (
+    <article aria-label={x.razon_social} className="min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm">
+      <header className="flex items-start gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+        <Avatar nombre={x.razon_social} />
+        <div className="min-w-0 flex-1">
+          <h3 className="break-words text-base font-semibold text-slate-900">{x.razon_social}</h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVA' : 'INACTIVA'}</Badge>
+            {!x.activo && <span className="text-xs text-slate-500">Los alumnos no la ven en el catálogo.</span>}
+          </div>
+        </div>
+        <button type="button" className={`shrink-0 rounded px-2 py-1 text-sm font-medium hover:underline ${x.activo ? 'text-red-600' : 'text-brand-600'}`} onClick={alternar}>{x.activo ? 'Desactivar' : 'Activar'}</button>
+      </header>
+      <div className="space-y-5 px-4 py-4 sm:px-5">
+        <section>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+            <h4 className="text-sm font-semibold text-slate-900">Cupo de alumnos</h4>
+            {x.cupo_total_alumno > 0
+              ? <p className="text-sm text-slate-600"><strong className="text-slate-900">{x.cupo_actual}</strong> disponible{x.cupo_actual === 1 ? '' : 's'} de {x.cupo_total_alumno}</p>
+              : <p className="text-sm text-slate-500">Sin definir</p>}
+          </div>
+          {x.cupo_total_alumno > 0 && <>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><div className={`h-full ${x.cupo_actual > 0 ? 'bg-brand-600' : 'bg-amber-500'}`} style={{ width: `${Math.min(100, (ocupados / x.cupo_total_alumno) * 100)}%` }} /></div>
+            <p className="mt-1 text-xs text-slate-500">{x.cupo_actual > 0 ? `${ocupados} lugar${ocupados === 1 ? '' : 'es'} ocupado${ocupados === 1 ? '' : 's'}` : 'Cupo lleno'}</p>
+          </>}
+        </section>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-slate-600">{x.iniciativas.length === 0 ? 'Sin iniciativas' : x.iniciativas.length === 1 ? '1 iniciativa' : `${x.iniciativas.length} iniciativas`} · Apoyos: {x.apoyos ?? '—'}</p>
+          <button type="button" aria-expanded={abierta} onClick={() => setAbierta(!abierta)} className="text-sm font-medium text-brand-600 hover:underline">{abierta ? '▾ Ocultar detalles' : '▸ Ver detalles'}</button>
+        </div>
+        {abierta && <>
+        <section>
+          <h4 className={seccion}>Contacto y horario</h4>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2"><Dato etiqueta="Dirección">{x.direccion}</Dato></div>
+            <Dato etiqueta="Teléfono">{x.telefono && <a href={`tel:${x.telefono.replace(/[^\d+]/g, '')}`} className="text-brand-600 hover:underline">{x.telefono}</a>}</Dato>
+            <Dato etiqueta="Horario">{x.horarios}</Dato>
+          </dl>
+        </section>
+        <section>
+          <h4 className={seccion}>Apoyos para el alumno</h4>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <Dato etiqueta="Tipos de apoyo">{x.apoyos}</Dato>
+            <Dato etiqueta="Monto">{textoMonto(x.apoyos, x.monto)}</Dato>
+          </dl>
+        </section>
+        <section>
+          <h4 className={seccion}>Iniciativas / proyectos ({x.iniciativas.length})</h4>
+          {x.iniciativas.length ? (
+            <ul className="space-y-2 text-sm">{x.iniciativas.map((i) => (
+              <li key={i.id_iniciativa_empresa} className="flex items-start justify-between gap-3 rounded-md border border-slate-200 px-3 py-2">
+                <div className="min-w-0">
+                  <p className="break-words font-medium text-slate-900">{i.nombre_proyecto}</p>
+                  {i.descripcion && <p className="mt-0.5 line-clamp-2 break-words text-xs text-slate-600">{i.descripcion}</p>}
+                </div>
+                <span className="shrink-0"><Badge tone="slate">{`Cupo ${i.cupo_por_iniciativa}`}</Badge></span>
+              </li>))}</ul>
+          ) : <p className="text-sm text-slate-500">La unidad económica aún no registra iniciativas.</p>}
+        </section>
+        </>}
+      </div>
+    </article>
+  )
+}
+
 // El Enlace solo consulta, da de alta (razón social, para vincular al Mentor de UE) y activa o desactiva.
 // La información de la empresa y sus iniciativas (proyectos) las captura la propia Unidad Económica.
+const FILTROS_EMPRESA: Record<string, [string, (x: Empresa) => boolean]> = {
+  todas: ['Todas', () => true],
+  activas: ['Activas', (x) => x.activo],
+  inactivas: ['Inactivas', (x) => !x.activo],
+  con_cupo: ['Con cupo disponible', (x) => x.cupo_actual > 0],
+  sin_cupo: ['Sin cupo disponible', (x) => x.cupo_actual <= 0],
+}
 export function EnlaceEmpresasPage() {
   const { datos, error, cargando, recargar } = useCarga(() => api.get<Empresa[]>('/enlace/empresas'))
   const [alta, setAlta] = useState<string | null>(null)
+  const [busqueda, setBusqueda] = useState('')
+  const [filtro, setFiltro] = useState('todas')
+  const p = usePaginas((datos ?? []).filter((x) => FILTROS_EMPRESA[filtro][1](x) && coincide(busqueda, x.razon_social, x.direccion, ...x.iniciativas.map((i) => i.nombre_proyecto))), 10)
   const [err, setErr] = useState<string | null>(null)
   const crear = async () => {
     try { await api.post('/enlace/empresas', { razon_social: alta }); setAlta(null); recargar() } catch (x) { setErr(mensajeError(x)) }
@@ -342,19 +425,18 @@ export function EnlaceEmpresasPage() {
       <Titulo sub="La información de cada unidad económica y sus iniciativas (proyectos) solo la captura y modifica la propia Unidad Económica, desde la cuenta de su Mentor de UE." acciones={<Button onClick={() => { setErr(null); setAlta('') }}>+ Nueva unidad económica</Button>}>Unidades económicas</Titulo>
       {error && <Alerta>{error}</Alerta>}
       {err && alta === null && <Alerta>{err}</Alerta>}
-      {cargando ? <Cargando /> : datos?.map((x) => (
-        <Card key={x.id_empresa} title={x.razon_social} actions={<div className="flex items-center gap-3"><Badge tone={x.activo ? 'green' : 'red'}>{x.activo ? 'ACTIVA' : 'INACTIVA'}</Badge><button type="button" className={`text-sm hover:underline ${x.activo ? 'text-red-600' : 'text-brand-600'}`} onClick={() => alternar(x)}>{x.activo ? 'Desactivar' : 'Activar'}</button></div>}>
-          <p className="text-sm text-slate-600">{x.direccion ?? 'Sin dirección'} · {x.telefono ?? 'Sin teléfono'} · Horario: {x.horarios ?? '—'} · Apoyos: {x.apoyos ?? '—'} · Monto: {textoMonto(x.apoyos, x.monto)}</p>
-          <p className="mt-1 text-sm">Cupo: <strong>{x.cupo_actual}</strong> disponible de {x.cupo_total_alumno}</p>
-          <div className="mt-3 border-t border-slate-100 pt-3">
-            <p className="mb-1 text-sm font-semibold text-slate-700">Iniciativas / proyectos</p>
-            {x.iniciativas.length ? (
-              <ul className="space-y-1 text-sm">{x.iniciativas.map((i) => (
-                <li key={i.id_iniciativa_empresa}>{i.nombre_proyecto} <span className="text-slate-400">(cupo {i.cupo_por_iniciativa})</span></li>))}</ul>
-            ) : <p className="text-sm text-slate-500">La Unidad Económica aún no registra iniciativas.</p>}
-          </div>
-        </Card>
-      ))}
+      {cargando && !datos ? <Cargando /> : datos?.length === 0 ? <Card><p className="text-sm text-slate-500">Aún no hay unidades económicas registradas.</p></Card> : (
+        <>
+          <BarraBusqueda valor={busqueda} onChange={(v) => { setBusqueda(v); p.setPagina(1) }} placeholder="Buscar por nombre, dirección o proyecto" p={p}>
+            <select aria-label="Mostrar" className={`${inputCls} bg-white sm:w-56`} value={filtro} onChange={(e) => { setFiltro(e.target.value); p.setPagina(1) }}>
+              {Object.entries(FILTROS_EMPRESA).map(([k, [nombre]]) => <option key={k} value={k}>{nombre}</option>)}
+            </select>
+          </BarraBusqueda>
+          {p.total === 0 && datos && <p className="py-6 text-center text-sm text-slate-500">Ninguna unidad económica coincide con la búsqueda.</p>}
+          <div className="grid items-start gap-5 xl:grid-cols-2">{p.visibles.map((x) => <TarjetaEmpresa key={x.id_empresa} x={x} alternar={() => alternar(x)} />)}</div>
+          <Paginacion p={p} />
+        </>
+      )}
       <Modal open={alta !== null} title="Nueva unidad económica" onClose={() => setAlta(null)} footer={<><Button variant="ghost" onClick={() => setAlta(null)}>Cancelar</Button><Button disabled={!alta?.trim()} onClick={crear}>Dar de alta</Button></>}>
         <div className="space-y-3">
           <Campo label="Razón social" ayuda="Después crea la cuenta del Mentor de UE (Personas y cuentas) vinculada a esta unidad económica; desde ella se captura la dirección, el cupo, los apoyos y las iniciativas.">

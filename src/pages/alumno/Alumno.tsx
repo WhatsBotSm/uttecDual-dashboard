@@ -6,11 +6,13 @@ import { Card } from '../../components/Card'
 import { Table } from '../../components/Table'
 import { Alerta, Ayuda, BotonIcono, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { borrarPerfilPendiente, CompletarPerfilAlumno, leerPerfilPendiente } from '../../components/PerfilAcademico'
+import { BarraBusqueda, Paginacion } from '../../components/Listado'
 import { Modal } from '../../components/Modal'
 import { Avatar, BotonesContacto } from '../../components/Contacto'
 import { useAuth } from '../../context/AuthContext'
 import { api, ApiError, mensajeError } from '../../lib/api'
 import { textoMonto } from '../../lib/apoyos'
+import { coincide, usePaginas } from '../../lib/listado'
 import { enOrden, ETIQUETA_FORMATO, nombreFormato } from '../../lib/formatos'
 import type { AsignacionResumen, DetalleAsignacion, FormatoItem, PerfilAlumno, PersonaVista } from '../../lib/types'
 
@@ -163,6 +165,9 @@ export function AlumnoCatalogoPage() {
   const sol = useCarga(() => api.get<Solic[]>('/alumno/solicitudes'))
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [ini, setIni] = useState<Record<number, string>>({})
+  const [busqueda, setBusqueda] = useState('')
+  const [soloCupo, setSoloCupo] = useState(false)
+  const p = usePaginas((cat.datos?.empresas ?? []).filter((e) => (!soloCupo || e.cupo_actual > 0) && coincide(busqueda, e.razon_social, e.direccion, e.apoyos, ...e.iniciativas.map((i) => i.nombre_proyecto))), 10)
   const abierta = sol.datos?.find((s) => ['PENDIENTE', 'EN_PROCESO'].includes(s.estatus))
 
   const solicitar = async (e: CatEmpresa) => {
@@ -199,8 +204,12 @@ export function AlumnoCatalogoPage() {
       {asignacion && <Alerta tipo="info">Ya estás asignado a <strong>{asignacion.empresa}</strong>. <Link to="/alumno/estancia" className="font-medium underline">Ver mi estancia →</Link></Alerta>}
       {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
       {abierta && !asignacion && <Alerta tipo="info">Tienes una solicitud abierta con <strong>{abierta.empresa}</strong> (<Badge>{abierta.estatus}</Badge>). Para solicitar otra, cancélala primero.</Alerta>}
+      {!asignacion && cat.datos && <BarraBusqueda valor={busqueda} onChange={(v) => { setBusqueda(v); p.setPagina(1) }} placeholder="Buscar por nombre, dirección, apoyo o proyecto" p={p}>
+        <label className="flex shrink-0 items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={soloCupo} onChange={(ev) => { setSoloCupo(ev.target.checked); p.setPagina(1) }} />Solo con cupo</label>
+      </BarraBusqueda>}
+      {!asignacion && cat.datos && p.total === 0 && <p className="py-6 text-center text-sm text-slate-500">{cat.datos.empresas.length ? 'Ninguna unidad económica coincide con la búsqueda.' : 'Aún no hay unidades económicas disponibles.'}</p>}
       {!asignacion && <div className="grid gap-4 md:grid-cols-2">
-        {cat.datos?.empresas.map((e) => (
+        {p.visibles.map((e) => (
           <Card key={e.id_empresa} title={e.razon_social} actions={<Badge tone={e.cupo_actual > 0 ? 'green' : 'red'}>{e.cupo_actual > 0 ? `CUPO ${e.cupo_actual}` : 'SIN CUPO'}</Badge>}>
             <p className="text-sm text-slate-600">{e.direccion ?? '—'}</p>
             <p className="mt-1 text-xs text-slate-500">Horario: {e.horarios ?? '—'} · Apoyos: {e.apoyos ?? '—'} · Monto: {textoMonto(e.apoyos, e.monto)}</p>
@@ -220,6 +229,7 @@ export function AlumnoCatalogoPage() {
           </Card>
         ))}
       </div>}
+      {!asignacion && <Paginacion p={p} />}
       <Card title={asignacion ? 'Solicitudes enviadas' : 'Mis solicitudes'}>
         <Table rows={sol.datos ?? []} rowKey={(s) => String(s.id_solicitud)} emptyMessage="Aún no has enviado solicitudes." columns={[
           { header: 'Unidad económica', render: (s) => s.empresa }, { header: 'Iniciativa', render: (s) => s.nombre_proyecto ?? '—' },
