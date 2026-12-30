@@ -47,7 +47,7 @@ La cuenta vive en personal y el perfil académico en academy:
 
 ## Unidad Económica (`/api/mentor-ue`)
 - PUT `/mentor-ue/empresa`: `cupo_total_alumno` de 0 a 10; `apoyos` lista de `TRANSPORTE`, `COMEDOR`, `ECONOMICO`, `OTRO` (con `apoyo_otro`) o solo `NINGUNO` (monto N/A)
-- GET / PUT `/mentor-ue/contactos` `{ mentor_academico, responsable }`, cada uno `{ grado_academico, nombre_completo, telefono, correo }` o null
+- GET / PUT `/mentor-ue/contactos` `{ responsable }`: `{ grado_academico, nombre_completo, telefono, correo }` o null
 - GET `/mentor-ue/solicitudes?estatus=` · PUT `/mentor-ue/solicitudes/:id` `{ acepta, respuesta? }` (respuesta obligatoria si no acepta; solo alumnos APTO y las ya respondidas)
 
 ## Compartidas (`/api`)
