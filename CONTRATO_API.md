@@ -46,6 +46,7 @@ La cuenta vive en personal y el perfil académico en academy:
 - Asignaciones: GET/POST `/enlace/asignaciones` · PUT `/enlace/asignaciones/:id/mentores` · PUT `/enlace/asignaciones/:id/estatus`
 
 ## Unidad Económica (`/api/mentor-ue`)
+- GET / PUT `/mentor-ue/contactos` `{ mentor_academico, responsable }`, cada uno `{ grado_academico, nombre_completo, telefono, correo }` o null
 - GET `/mentor-ue/solicitudes?estatus=` · PUT `/mentor-ue/solicitudes/:id` `{ acepta, respuesta? }` (respuesta obligatoria si no acepta; solo alumnos APTO y las ya respondidas)
 
 ## Compartidas (`/api`)
