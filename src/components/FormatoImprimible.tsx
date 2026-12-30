@@ -3,6 +3,7 @@
 // mismo componente sirve para consultar en línea, guardar como PDF o imprimir para firma autógrafa
 // (window.print() + @media print en index.css).
 import type { ReactNode } from 'react'
+import { textoMonto } from '../lib/apoyos'
 import type { Imprimible } from '../lib/types'
 
 const fecha = (f?: unknown) =>
@@ -261,7 +262,7 @@ function FormatoO({ d }: { d: Imprimible }) {
         <Dato k="Periodo / duración" v={txt(d.iniciativa?.duracion)} />
         <Dato k="Horario" v={txt(d.asignacion.horario)} />
         <Dato k="Apoyo" v={txt(d.empresa.apoyos)} />
-        <Dato k="Monto" v={d.empresa.monto ? `$${d.empresa.monto}` : '—'} />
+        <Dato k="Monto" v={textoMonto(d.empresa.apoyos, d.empresa.monto)} />
       </section>
       <Barra>Descripción del proyecto</Barra><Caja>{txt(c.descripcion_proyecto ?? d.iniciativa?.descripcion)}</Caja>
       <Barra>Competencias a desarrollar</Barra><TablaCompetencias d={d} />

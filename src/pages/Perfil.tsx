@@ -1,30 +1,19 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
 import { ajustarCuatrimestre, etiquetaPrograma, SelectCuatrimestre } from '../components/PerfilAcademico'
-import { Alerta, Campo, Cargando, Titulo, inputCls, useCarga } from '../components/ui'
+import { Alerta, Campo, Cargando, Dato, Titulo, inputCls, useCarga } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError, mensajeError } from '../lib/api'
 import type { PerfilAlumno, ProgramaOpt } from '../lib/types'
 
-// Contactos de la unidad económica: solo los ve y modifica el Mentor de UE, en su perfil
+// Responsable de la unidad económica: solo lo ve y modifica el Mentor de UE, en su perfil
 interface ContactoUe { grado_academico: string | null; nombre_completo: string | null; telefono: string | null; correo: string | null }
-type ClaveContacto = 'mentor_academico' | 'responsable'
-type ContactosUe = Record<ClaveContacto, ContactoUe | null>
-type FormContactos = Record<ClaveContacto, Record<keyof ContactoUe, string>>
-const CONTACTOS: [ClaveContacto, string][] = [['mentor_academico', 'Mentor académico'], ['responsable', 'Responsable de la unidad económica']]
+interface ContactosUe { responsable: ContactoUe | null }
+const RESPONSABLE = 'Responsable de la unidad económica'
 const aFormulario = (c: ContactoUe | null | undefined) => ({ grado_academico: c?.grado_academico ?? '', nombre_completo: c?.nombre_completo ?? '', telefono: c?.telefono ?? '', correo: c?.correo ?? '' })
 
 type Msg = { tipo: 'ok' | 'error'; texto: string } | null
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
-      <dd className="mt-0.5 break-words text-sm text-slate-900">{children || '—'}</dd>
-    </div>
-  )
-}
 
 export function PerfilPage() {
   const { usuario, refrescar } = useAuth()
@@ -39,11 +28,11 @@ export function PerfilPage() {
   }, [esAlumno])
   const esMentorUe = usuario?.rol === 'MENTOR_UE'
   const contactos = useCarga(async () => (esMentorUe ? api.get<ContactosUe>('/mentor-ue/contactos') : null), [esMentorUe])
-  const [fc, setFc] = useState<FormContactos | null>(null)
+  const [fc, setFc] = useState<Record<keyof ContactoUe, string> | null>(null)
   const progs = useCarga(async () => (esAlumno ? api.get<ProgramaOpt[]>('/auth/programas') : []), [esAlumno])
 
   const [editando, setEditando] = useState(false)
-  const [f, setF] = useState({ correo: '', telefono: '', nombre: '', ap: '', am: '', id_programa: '', cuatrimestre: '' })
+  const [f, setF] = useState({ correo: '', telefono: '', nombre: '', ap: '', am: '', grado: '', id_programa: '', cuatrimestre: '' })
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<Msg>(null)
   const [pw, setPw] = useState({ actual: '', nueva: '' })
@@ -51,6 +40,8 @@ export function PerfilPage() {
   if (!usuario) return null
 
   const a = academico.datos
+  const responsable = contactos.datos?.responsable
+  const campoResp = (c: keyof ContactoUe) => ({ className: inputCls, value: fc?.[c] ?? '', onChange: (e: { target: { value: string } }) => fc && setFc({ ...fc, [c]: e.target.value }) })
   const programaElegido = progs.datos?.find((p) => String(p.id) === f.id_programa)
 
   const empezarEdicion = () => {
@@ -60,10 +51,11 @@ export function PerfilPage() {
       nombre: usuario.nombre_pila ?? '',
       ap: usuario.apellido_paterno ?? '',
       am: usuario.apellido_materno ?? '',
+      grado: usuario.grado_academico ?? '',
       id_programa: a ? String(a.id_cat_programa_educativo) : '',
       cuatrimestre: a?.cuatrimestre_actual ? String(a.cuatrimestre_actual) : '',
     })
-    setFc(contactos.datos ? { mentor_academico: aFormulario(contactos.datos.mentor_academico), responsable: aFormulario(contactos.datos.responsable) } : null)
+    setFc(contactos.datos ? aFormulario(contactos.datos.responsable) : null)
     setMsg(null)
     setEditando(true)
   }
@@ -76,12 +68,13 @@ export function PerfilPage() {
     try {
       await api.put('/auth/me', {
         correo: f.correo, telefono: f.telefono,
+        ...(esMentorUe ? { grado_academico: f.grado } : {}),
         ...(usuario.datos_de_universidad ? {} : { nombre: f.nombre, apellido_paterno: f.ap, apellido_materno: f.am }),
       })
       if (a && (String(a.id_cat_programa_educativo) !== f.id_programa || String(a.cuatrimestre_actual ?? '') !== f.cuatrimestre)) {
         academico.setDatos(await api.put<PerfilAlumno>('/alumno/perfil', { id_programa: Number(f.id_programa), cuatrimestre_actual: Number(f.cuatrimestre) }))
       }
-      if (fc) contactos.setDatos(await api.put<ContactosUe>('/mentor-ue/contactos', fc))
+      if (fc) contactos.setDatos(await api.put<ContactosUe>('/mentor-ue/contactos', { responsable: fc }))
       await refrescar()
       setEditando(false)
       setMsg({ tipo: 'ok', texto: 'Tu información se actualizó.' })
@@ -110,11 +103,13 @@ export function PerfilPage() {
 
       {!editando ? (
         <Card title="Mi información" actions={<Button variant="secondary" onClick={empezarEdicion} disabled={academico.cargando || contactos.cargando}>Modificar mi información</Button>}>
-          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {esMentorUe && <h4 className="mb-3 text-sm font-semibold text-slate-900">Mentor de la unidad económica</h4>}
+          <dl className={`grid gap-4 sm:grid-cols-2 ${esMentorUe ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
+            {esMentorUe && <Dato etiqueta="Grado académico">{usuario.grado_academico}</Dato>}
             <Dato etiqueta="Nombre completo">{usuario.nombre}</Dato>
-            <Dato etiqueta={esAlumno ? 'Matrícula' : 'Identificador'}>{usuario.id_externo}</Dato>
-            <Dato etiqueta="Correo electrónico (usuario)">{usuario.correo}</Dato>
+            {!esMentorUe && <Dato etiqueta={esAlumno ? 'Matrícula' : 'Identificador'}>{usuario.id_externo}</Dato>}
             <Dato etiqueta="Teléfono">{usuario.telefono}</Dato>
+            <Dato etiqueta="Correo electrónico (usuario)">{usuario.correo}</Dato>
             {esAlumno && (academico.cargando ? <Cargando /> : a ? (
               <>
                 <Dato etiqueta="Programa Educativo">{`${a.nombre_carrera}${a.version ? ` (plan ${a.version})` : ''}`}</Dato>
@@ -125,26 +120,27 @@ export function PerfilPage() {
               <div className="sm:col-span-full"><Alerta tipo="aviso">Aún no tienes perfil académico. Complétalo desde el panel principal.</Alerta></div>
             ))}
           </dl>
-          {esMentorUe && contactos.datos && CONTACTOS.map(([k, titulo]) => {
-            const c = contactos.datos?.[k]
-            return (
-              <section key={k} className="mt-5 border-t border-slate-100 pt-4">
-                <h4 className="mb-3 text-sm font-semibold text-slate-900">{titulo}</h4>
-                <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <Dato etiqueta="Grado académico">{c?.grado_academico}</Dato>
-                  <Dato etiqueta="Nombre completo">{c?.nombre_completo}</Dato>
-                  <Dato etiqueta="Teléfono">{c?.telefono}</Dato>
-                  <Dato etiqueta="Correo electrónico">{c?.correo}</Dato>
-                </dl>
-              </section>
-            )
-          })}
-          {contactos.error && <div className="mt-3"><Alerta>No se pudieron cargar los datos del mentor académico y del responsable: {contactos.error}</Alerta></div>}
+          {esMentorUe && contactos.datos && (
+            <section className="mt-5 border-t border-slate-100 pt-4">
+              <h4 className="mb-3 text-sm font-semibold text-slate-900">{RESPONSABLE}</h4>
+              <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Dato etiqueta="Grado académico">{responsable?.grado_academico}</Dato>
+                <Dato etiqueta="Nombre completo">{responsable?.nombre_completo}</Dato>
+                <Dato etiqueta="Teléfono">{responsable?.telefono}</Dato>
+                <Dato etiqueta="Correo electrónico">{responsable?.correo}</Dato>
+              </dl>
+            </section>
+          )}
+          {contactos.error && <div className="mt-3"><Alerta>No se pudieron cargar los datos del responsable: {contactos.error}</Alerta></div>}
           {academico.error && <div className="mt-3"><Alerta>{academico.error}</Alerta></div>}
         </Card>
       ) : (
         <Card title="Modificar mi información">
           <form onSubmit={guardar} className="space-y-3">
+            {esMentorUe && <>
+              <h4 className="text-sm font-semibold text-slate-900">Mentor de la unidad económica</h4>
+              <Campo label="Grado académico" ayuda="Aparece junto a tu nombre en los formatos."><input className={inputCls} maxLength={100} placeholder="Ej. Ing., Lic., Mtro." value={f.grado} onChange={(e) => setF({ ...f, grado: e.target.value })} /></Campo>
+            </>}
             {usuario.datos_de_universidad ? (
               <>
                 <Campo label="Nombre completo" ayuda="Se obtiene de los servicios de la Universidad; no se edita aquí.">
@@ -181,20 +177,17 @@ export function PerfilPage() {
                 </Campo>
               </div>
             )}
-            {fc && CONTACTOS.map(([k, titulo]) => {
-              const campo = (c: keyof ContactoUe) => ({ className: inputCls, value: fc[k][c], onChange: (e: { target: { value: string } }) => setFc({ ...fc, [k]: { ...fc[k], [c]: e.target.value } }) })
-              return (
-                <fieldset key={k} className="border-t border-slate-100 pt-4">
-                  <legend className="float-left mb-3 w-full text-sm font-semibold text-slate-900">{titulo}</legend>
-                  <div className="clear-both grid gap-3 sm:grid-cols-2">
-                    <Campo label="Grado académico"><input {...campo('grado_academico')} maxLength={100} placeholder="Ej. Ing., Lic., Mtro." /></Campo>
-                    <Campo label="Nombre completo"><input {...campo('nombre_completo')} maxLength={250} required={Object.values(fc[k]).some((v) => v.trim())} /></Campo>
-                    <Campo label="Teléfono"><input {...campo('telefono')} type="tel" maxLength={30} /></Campo>
-                    <Campo label="Correo electrónico"><input {...campo('correo')} type="email" maxLength={150} /></Campo>
-                  </div>
-                </fieldset>
-              )
-            })}
+            {fc && (
+              <fieldset className="border-t border-slate-100 pt-4">
+                <legend className="float-left mb-3 w-full text-sm font-semibold text-slate-900">{RESPONSABLE}</legend>
+                <div className="clear-both grid gap-3 sm:grid-cols-2">
+                  <Campo label="Grado académico"><input {...campoResp('grado_academico')} maxLength={100} placeholder="Ej. Ing., Lic., Mtro." /></Campo>
+                  <Campo label="Nombre completo"><input {...campoResp('nombre_completo')} maxLength={250} required={Object.values(fc).some((v) => v.trim())} /></Campo>
+                  <Campo label="Teléfono"><input {...campoResp('telefono')} type="tel" maxLength={30} /></Campo>
+                  <Campo label="Correo electrónico"><input {...campoResp('correo')} type="email" maxLength={150} /></Campo>
+                </div>
+              </fieldset>
+            )}
             {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button>

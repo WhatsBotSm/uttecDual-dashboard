@@ -17,6 +17,7 @@ export interface Usuario {
   datos_de_universidad: boolean
   id_alumno: number | null
   id_personal_dual: number | null
+  grado_academico?: string | null
 }
 
 // Perfil académico del alumno (api-svc-academy: GET /alumno/perfil y GET /enlace/alumnos)
