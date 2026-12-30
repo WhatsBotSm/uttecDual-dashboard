@@ -6,13 +6,12 @@ import { Modal } from '../../components/Modal'
 import { Table } from '../../components/Table'
 import { Alerta, Campo, Cargando, Titulo, fechaCorta, inputCls, useCarga } from '../../components/ui'
 import { api, mensajeError } from '../../lib/api'
-import { siglasPrograma } from '../../lib/programas'
 import type { PersonaVista } from '../../lib/types'
 
 interface SolicitudUe {
   id_solicitud: number; estatus: string; notas: string | null; nombre_proyecto: string | null; fecha_solicitud: string
   respuesta: string | null; fecha_respuesta: string | null
-  matricula: string; cuatrimestre_actual: number; nombre_carrera: string; version: string; alumno: PersonaVista | null
+  matricula: string; cuatrimestre_actual: number; nombre_carrera: string; alumno: PersonaVista | null
 }
 const esNueva = (s: SolicitudUe) => ['PENDIENTE', 'EN_PROCESO'].includes(s.estatus)
 
@@ -54,9 +53,9 @@ export function SolicitudesUePage() {
         {cargando && !datos ? <Cargando /> : (
           <Table rows={filas} rowKey={(s) => String(s.id_solicitud)} onRowClick={abrir} emptyMessage={filtro === 'nuevas' ? 'No hay solicitudes nuevas.' : 'Aún no has atendido solicitudes.'} columns={[
             { header: 'Alumno', render: (s) => <button type="button" className="text-left font-medium text-brand-600 hover:underline" onClick={(e) => { e.stopPropagation(); abrir(s) }}>{s.alumno?.nombre_completo ?? s.matricula}</button> },
-            { header: 'Programa Educativo', render: (s) => <span title={s.nombre_carrera}>{siglasPrograma(s.nombre_carrera, s.version)}</span> },
+            { header: 'Programa Educativo', render: (s) => <span className="block whitespace-normal md:w-64">{s.nombre_carrera}</span> },
             { header: 'Cuatrimestre actual', render: (s) => `${s.cuatrimestre_actual}º` },
-            { header: 'Iniciativa', render: (s) => s.nombre_proyecto ?? 'Cualquiera' },
+            { header: 'Proyecto', render: (s) => <span className="block whitespace-normal md:max-w-56">{s.nombre_proyecto ?? 'Por definir'}</span> },
             { header: 'Fecha', render: (s) => fechaCorta(s.fecha_solicitud) },
             { header: 'Estatus', render: (s) => <Badge>{s.estatus}</Badge> },
           ]} />
@@ -70,8 +69,8 @@ export function SolicitudesUePage() {
           <div className="space-y-4">
             <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
               {([
-                ['Matrícula', ver.matricula], ['Programa Educativo', `${ver.nombre_carrera} (${ver.version})`],
-                ['Cuatrimestre actual', `${ver.cuatrimestre_actual}º`], ['Iniciativa solicitada', ver.nombre_proyecto ?? 'Cualquiera'],
+                ['Matrícula', ver.matricula], ['Programa Educativo', ver.nombre_carrera],
+                ['Cuatrimestre actual', `${ver.cuatrimestre_actual}º`], ['Proyecto', ver.nombre_proyecto ?? 'Por definir'],
                 ['Correo', ver.alumno?.correo], ['Teléfono', ver.alumno?.telefono],
                 ['Fecha de solicitud', fechaCorta(ver.fecha_solicitud)], ['Notas del alumno', ver.notas],
               ] as [string, string | null | undefined][]).map(([k, v]) => (
