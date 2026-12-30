@@ -81,11 +81,11 @@ export function EnlaceProgramasPage() {
         ]} />
       </Card>
       <Card title="Asignaturas" actions={<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-        <label className="flex flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:gap-2">Programa Educativo <SelectorPrograma programas={progs.datos ?? []} valor={sel} onChange={setSel} /></label>
-        <label className="flex flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:gap-2">Cuatrimestre
+        <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:gap-2">Programa Educativo <SelectorPrograma programas={progs.datos ?? []} valor={sel} onChange={setSel} /></label>
+        <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm text-slate-600 sm:flex-row sm:items-center sm:gap-2">Cuatrimestre
           <select className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-auto" value={cuatri} onChange={(e) => setCuatri(e.target.value)}>
             <option value="">Todos</option>
-            {cuatrimestres.map((c) => <option key={c} value={c}>{/^d+$/.test(c) ? `${c}º` : c}</option>)}
+            {cuatrimestres.map((c) => <option key={c} value={c}>{/^\d+$/.test(c) ? `${c}º` : c}</option>)}
             {haySinCuatrimestre && <option value={SIN_CUATRIMESTRE}>Sin cuatrimestre</option>}
           </select>
         </label>

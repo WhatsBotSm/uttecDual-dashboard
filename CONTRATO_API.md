@@ -22,7 +22,7 @@ La cuenta vive en personal y el perfil académico en academy:
   la fila sale *Sin perfil académico* con la acción *Completar perfil*.
 
 ## Auth (`/api/auth`)
-- POST `/auth/login` · POST `/auth/registro` · GET/PUT `/auth/me` (`grado_academico`: solo lo edita el Mentor de UE) · PUT `/auth/me/password` · POST `/auth/refresh` · GET `/auth/programas`
+- POST `/auth/login` · POST `/auth/registro` · GET/PUT `/auth/me` (`grado_academico`: solo lo edita el Mentor de UE; a ese rol se le exige teléfono de 10 dígitos y nombre y grado sin números) · PUT `/auth/me/password` · POST `/auth/refresh` · GET `/auth/programas`
 - El front renueva el token con `/auth/refresh` cuando pasó la mitad de su vigencia (ver `src/lib/api.ts`).
 
 ## Alumno (`/api/alumno`)
@@ -47,7 +47,7 @@ La cuenta vive en personal y el perfil académico en academy:
 
 ## Unidad Económica (`/api/mentor-ue`)
 - PUT `/mentor-ue/empresa`: `cupo_total_alumno` de 0 a 10; `apoyos` lista de `TRANSPORTE`, `COMEDOR`, `ECONOMICO`, `OTRO` (con `apoyo_otro`) o solo `NINGUNO` (monto N/A)
-- GET / PUT `/mentor-ue/contactos` `{ responsable }`: `{ grado_academico, nombre_completo, telefono, correo }` o null
+- GET / PUT `/mentor-ue/contactos` `{ responsable }`: `{ grado_academico, nombre_completo, telefono, correo }` o null. Nombre con apellido, teléfono de 10 dígitos; nombre y grado sin números
 - GET `/mentor-ue/solicitudes?estatus=` · PUT `/mentor-ue/solicitudes/:id` `{ acepta, respuesta? }` (respuesta obligatoria si no acepta; solo alumnos APTO y las ya respondidas)
 
 ## Compartidas (`/api`)
@@ -56,6 +56,6 @@ La cuenta vive en personal y el perfil académico en academy:
 - Formatos: GET/PUT `/formatos/:id` · POST `/formatos/:id/enviar` · PUT `/formatos/:id/revisar` · GET `/revision?estatus=` · GET `/formatos/:id/imprimible`
 - Actividades: GET/POST `/asignaciones/:id/actividades` · PUT/DELETE `/actividades/:id`
 - Puestos: POST `/asignaciones/:id/puestos` · PUT/DELETE `/puestos/:id`
-- Evaluación: GET `/asignaciones/:id/evaluacion/:parcial` · PUT `/actividades/:id/desempeno` · PUT `/formatos/:id/retroalimentacion` · POST `/formatos/:id/cerrar-evaluacion` · GET/PUT `/asignaciones/:id/cierre-o`
+- Evaluación: GET `/asignaciones/:id/evaluacion/:parcial` · PUT `/actividades/:id/desempeno` · PUT `/formatos/:id/retroalimentacion` · POST `/formatos/:id/cerrar-evaluacion` (los tres exigen el reporte enviado y los parciales anteriores cerrados) · GET/PUT `/asignaciones/:id/cierre-o`
 
 > Generado a partir de las rutas del backend actual. Si una API nueva cambia una ruta o un campo, se anota aquí.

@@ -3,12 +3,13 @@ import { mensajeError } from '../lib/api'
 
 export const inputCls = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500'
 
-export function Campo({ label, children, ayuda }: { label: string; children: ReactNode; ayuda?: string }) {
+export function Campo({ label, children, ayuda, error, obligatorio, htmlFor }: { label: string; children: ReactNode; ayuda?: string; error?: string; obligatorio?: boolean; htmlFor?: string }) {
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-700">{label}{obligatorio && <span className="text-red-600"> *</span>}</label>
       {children}
-      {ayuda && <p className="mt-1 text-xs text-slate-500">{ayuda}</p>}
+      {error && <p id={htmlFor && `${htmlFor}-error`} className="mt-1 text-xs font-medium text-red-600">{error}</p>}
+      {ayuda && !error && <p className="mt-1 text-xs text-slate-500">{ayuda}</p>}
     </div>
   )
 }
