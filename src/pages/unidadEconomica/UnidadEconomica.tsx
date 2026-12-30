@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Modal } from '../../components/Modal'
@@ -35,6 +35,18 @@ function ComboApoyos({ valor, onChange }: { valor: Apoyos; onChange: (a: Apoyos)
   )
 }
 
+function Grupo({ titulo, texto, children }: { titulo: string; texto: string; children: ReactNode }) {
+  return (
+    <section className="rounded-lg border border-slate-200">
+      <div className="rounded-t-lg border-b border-slate-100 bg-slate-50 px-4 py-2.5">
+        <h4 className="text-sm font-semibold text-slate-900">{titulo}</h4>
+        <p className="text-xs text-slate-500">{texto}</p>
+      </div>
+      <div className="grid items-start gap-3 p-4 sm:grid-cols-2">{children}</div>
+    </section>
+  )
+}
+
 type Msg = { tipo: 'ok' | 'error'; texto: string } | null
 
 // Unidad Económica (cuenta del Mentor de UE): única que crea y modifica la información de su empresa
@@ -53,6 +65,11 @@ export function UnidadEconomicaPage() {
   if (emp.error || !emp.datos) return <div className="space-y-4"><Titulo>Mi unidad económica</Titulo><Alerta>{emp.error ?? 'Unidad económica no encontrada'}</Alerta></div>
   const x = emp.datos
   const s = (k: keyof Empresa) => (ev: { target: { value: string } }) => setE({ ...e, [k]: ev.target.value })
+
+  const cupo = Number(e?.cupo_total_alumno ?? 0)
+  const errRazon = e?.razon_social?.trim() ? '' : 'Escribe la razón social.'
+  const errCupo = Number.isInteger(cupo) && cupo >= 0 && cupo <= CUPO_MAXIMO ? '' : `Escribe un número de 0 a ${CUPO_MAXIMO}.`
+  const faltaOtro = apoyos.tipos.includes('OTRO') && !apoyos.otro.trim()
 
   const ejecutar = async (accion: () => Promise<void>, ok: string) => {
     setErr(null)
@@ -104,18 +121,27 @@ export function UnidadEconomicaPage() {
         ) : <p className="text-sm text-slate-500">Aún no registras iniciativas. Los alumnos pueden solicitar tu unidad económica sin elegir una.</p>}
       </Card>
 
-      <Modal open={!!e} title="Modificar información de la unidad económica" onClose={() => !guardando && setE(null)} footer={<><Button variant="ghost" disabled={guardando} onClick={() => setE(null)}>Cancelar</Button><Button disabled={guardando || !e?.razon_social || Number(e.cupo_total_alumno) > CUPO_MAXIMO || (apoyos.tipos.includes('OTRO') && !apoyos.otro.trim())} onClick={guardarEmpresa}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button></>}>
-        <div className="space-y-3">
-          <Campo label="Razón social"><input className={inputCls} value={e?.razon_social ?? ''} onChange={s('razon_social')} /></Campo>
-          <Campo label="Dirección"><input className={inputCls} value={e?.direccion ?? ''} onChange={s('direccion')} /></Campo>
-          <div className="grid gap-3 sm:grid-cols-2"><Campo label="Teléfono"><input className={inputCls} value={e?.telefono ?? ''} onChange={s('telefono')} /></Campo><Campo label="Cupo total de alumnos" ayuda={`Máximo ${CUPO_MAXIMO} alumnos.`}><input className={inputCls} type="number" min={0} max={CUPO_MAXIMO} value={e?.cupo_total_alumno ?? 0} onChange={s('cupo_total_alumno')} /></Campo></div>
-          <Campo label="Horarios"><input className={inputCls} value={e?.horarios ?? ''} onChange={s('horarios')} /></Campo>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Campo label="Tipos de apoyo"><ComboApoyos valor={apoyos} onChange={(a) => { setApoyos(a); if (a.tipos.includes('NINGUNO')) setE({ ...e, monto: null }) }} /></Campo>
-            <Campo label="Monto del apoyo">{apoyos.tipos.includes('NINGUNO')
+      <Modal ancho="amplio" open={!!e} title="Modificar información de la unidad económica" onClose={() => !guardando && setE(null)} footer={<>
+        <Button variant="ghost" disabled={guardando} onClick={() => setE(null)}>Cancelar</Button>
+        <Button disabled={guardando || !!errRazon || !!errCupo || faltaOtro} onClick={guardarEmpresa}>{guardando ? 'Guardando…' : 'Guardar cambios'}</Button>
+      </>}>
+        <div className="space-y-4">
+          <p className="text-xs text-slate-500">Los campos con <span className="text-red-600">*</span> son obligatorios.</p>
+          <Grupo titulo="Datos generales" texto="Cómo aparece tu empresa en el catálogo y en los formatos.">
+            <div className="sm:col-span-2"><Campo label="Razón social" obligatorio error={errRazon}><input className={inputCls} maxLength={250} value={e?.razon_social ?? ''} onChange={s('razon_social')} /></Campo></div>
+            <div className="sm:col-span-2"><Campo label="Dirección"><input className={inputCls} maxLength={300} placeholder="Calle, número, colonia y municipio" value={e?.direccion ?? ''} onChange={s('direccion')} /></Campo></div>
+            <Campo label="Teléfono"><input className={inputCls} type="tel" maxLength={30} value={e?.telefono ?? ''} onChange={s('telefono')} /></Campo>
+          </Grupo>
+          <Grupo titulo="Estancia de los alumnos" texto="Cuántos alumnos puedes recibir y en qué horario.">
+            <Campo label="Cupo total de alumnos" ayuda={`Máximo ${CUPO_MAXIMO} alumnos.`} error={errCupo}><input className={inputCls} type="number" min={0} max={CUPO_MAXIMO} value={e?.cupo_total_alumno ?? 0} onChange={s('cupo_total_alumno')} /></Campo>
+            <Campo label="Horarios"><input className={inputCls} placeholder="Ej. Lunes a viernes, 9:00 a 15:00" value={e?.horarios ?? ''} onChange={s('horarios')} /></Campo>
+          </Grupo>
+          <Grupo titulo="Apoyos para el alumno" texto="Puedes marcar varios. Con «Ninguno» el monto queda en N/A.">
+            <Campo label="Tipos de apoyo" error={faltaOtro ? 'Especifica cuál es el otro apoyo.' : ''}><ComboApoyos valor={apoyos} onChange={(a) => { setApoyos(a); if (a.tipos.includes('NINGUNO')) setE({ ...e, monto: null }) }} /></Campo>
+            <Campo label="Monto del apoyo" ayuda={apoyos.tipos.includes('NINGUNO') ? undefined : 'En pesos.'}>{apoyos.tipos.includes('NINGUNO')
               ? <input className={inputCls} value="N/A" disabled />
               : <input className={inputCls} type="number" min={0} value={e?.monto ?? ''} onChange={s('monto')} />}</Campo>
-          </div>
+          </Grupo>
           {err && <Alerta>{err}</Alerta>}
         </div>
       </Modal>

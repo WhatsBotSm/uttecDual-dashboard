@@ -59,6 +59,8 @@ function EvaluacionParcial({ idAsignacion, parcial, puedeCalificar, alCambiar }:
   if (cargando && !d) return <Cargando />
   if (error || !d) return <Alerta>{error}</Alerta>
   const f = d.formato
+  // Solo las materias que evalúa la unidad económica
+  const competencias = d.competencias.filter((x) => x.asignaturas.some((s) => s.la_evalua_el_mentor_ue))
   const cerrada = f.estatus_evaluacion === 'EVALUADO'
   const bloqueada = f.estatus === 'BORRADOR' || cerrada || !puedeCalificar
   const c = f.contenido as Record<string, string>
@@ -82,25 +84,24 @@ function EvaluacionParcial({ idAsignacion, parcial, puedeCalificar, alCambiar }:
         </div>
       </Modal>
       {f.estatus === 'BORRADOR' && <Alerta tipo="aviso">El alumno aún no envía el reporte de este parcial; no se puede calificar todavía.</Alerta>}
-      {d.competencias.length === 0 ? <p className="text-sm text-slate-500">El alumno aún no registra actividades en este parcial.</p> : d.competencias.map((comp) => (
+      {competencias.length === 0 ? <p className="text-sm text-slate-500">{d.competencias.length ? 'En este parcial no hay actividades de las materias que evalúa la unidad económica.' : 'El alumno aún no registra actividades en este parcial.'}</p> : competencias.map((comp) => (
         <div key={comp.id_cat_competencia} className="rounded-md border border-slate-200 p-3">
           <p className="mb-2 text-sm font-semibold text-slate-800">Competencia {comp.no_competencia} — {comp.descripcion_competencia}</p>
-          {comp.asignaturas.map((s) => {
+          {comp.asignaturas.filter((s) => s.la_evalua_el_mentor_ue).map((s) => {
             const prom = d.calificaciones.find((x) => x.id_asignatura === s.id_asignatura)?.promedio
             return (
               <div key={s.id_asignatura} className="mb-2 last:mb-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.clave} — {s.nombre} <span className="ml-2 normal-case text-slate-400">{s.la_evalua_el_mentor_ue ? `promedio de la asignatura: ${prom ?? '—'}` : s.ambito_evaluacion === 'IE' ? 'la evalúa la Institución Educativa' : 'sin clasificar IE/UE: pide al Enlace que la clasifique'}</span></p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.clave} — {s.nombre} <span className="ml-2 normal-case text-slate-400">promedio de la asignatura: {prom ?? '—'}</span></p>
                 <ul className="mt-1 divide-y divide-slate-100 text-sm">
                     {s.actividades.map((a) => (
                       <li key={a.id_actividades} className="flex flex-col gap-2 py-2 sm:flex-row sm:gap-3">
                         <div className="min-w-0 flex-1 break-words">{a.descripcion_actividad}<span className="block text-xs text-slate-500">Evidencia: {a.entregable ?? '—'} · {a.horas_dedicacion ?? '—'} h</span></div>
                         <div className="shrink-0 sm:w-52">
-                          {!s.la_evalua_el_mentor_ue ? <span className="text-xs text-slate-400">No la califica el Mentor de UE</span> : (
-                          <select className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm" value={a.desempeno ?? ''} disabled={bloqueada}
+                          <select aria-label={`Desempeño: ${a.descripcion_actividad}`} className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm" value={a.desempeno ?? ''} disabled={bloqueada}
                             onChange={(e) => accion(() => api.put(`/actividades/${a.id_actividades}/desempeno`, { desempeno: e.target.value || null }))}>
                             <option value="">Sin calificar</option>
                             {d.escala.map((n) => <option key={n.codigo} value={n.codigo}>{n.codigo} — {n.nombre} ({n.valor})</option>)}
-                          </select>)}
+                          </select>
                         </div>
                       </li>
                     ))}
@@ -133,7 +134,6 @@ interface CierreO {
   estatus_evaluacion: EstatusEvaluacion
   guardadas: Record<string, { codigo: string }> | null
   asignaturas: { id_asignatura: number; clave: string; nombre: string; promedio: number | null; codigo_sugerido: string | null }[]
-  asignaturas_ie: { id_asignatura: number; clave: string; nombre: string; ambito_evaluacion: 'IE' | 'UE' | null }[]
 }
 function CierreCuatrimestre({ idAsignacion, idFormatoO }: { idAsignacion: number; idFormatoO?: number }) {
   const { datos: d, recargar } = useCarga(() => api.get<CierreO>(`/asignaciones/${idAsignacion}/cierre-o`), [idAsignacion])
@@ -161,7 +161,6 @@ function CierreCuatrimestre({ idAsignacion, idFormatoO }: { idAsignacion: number
               <option value="">Selecciona…</option>{d.escala.map((n) => <option key={n.codigo} value={n.codigo}>{n.codigo} — {n.nombre}</option>)}
             </select>) },
         ]} />
-        {d.asignaturas_ie.length > 0 && <p className="text-xs text-slate-500">No las califica el Mentor de UE (las evalúa la Institución Educativa o falta clasificarlas): {d.asignaturas_ie.map((a) => a.clave).join(', ')}</p>}
         {!cerrado && d.puede_cerrar && <Campo label="Retroalimentación final del cuatrimestre"><textarea className={inputCls} rows={3} value={retro} onChange={(e) => setRetro(e.target.value)} /></Campo>}
         {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
         <div className="flex flex-wrap gap-2">
@@ -173,7 +172,9 @@ function CierreCuatrimestre({ idAsignacion, idFormatoO }: { idAsignacion: number
   )
 }
 
-function Cabecera({ d }: { d: DetalleAsignacion }) {
+// soloUe: el Mentor de UE solo ve las materias que evalúa la unidad económica
+function Cabecera({ d, soloUe }: { d: DetalleAsignacion; soloUe?: boolean }) {
+  const materias = soloUe ? d.asignaturas.filter((a) => a.ambito_evaluacion === 'UE') : d.asignaturas
   const seccion = 'mb-3 text-sm font-semibold text-slate-900'
   return (
     <div className="space-y-4">
@@ -200,10 +201,10 @@ function Cabecera({ d }: { d: DetalleAsignacion }) {
           </section>
         </div>
         <section className="mt-5 border-t border-slate-100 pt-4">
-          <h4 className={seccion}>Materias de la estancia ({d.asignaturas.length})</h4>
-          {d.asignaturas.length === 0 ? <p className="text-sm text-slate-500">Sin materias registradas.</p> : (
+          <h4 className={seccion}>{soloUe ? 'Materias que evalúas' : 'Materias de la estancia'} ({materias.length})</h4>
+          {materias.length === 0 ? <p className="text-sm text-slate-500">{soloUe && d.asignaturas.length ? 'Ninguna materia de la estancia está clasificada para que la evalúe la unidad económica. Consúltalo con el Enlace de Educación Dual.' : 'Sin materias registradas.'}</p> : (
             <ul className="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
-              {d.asignaturas.map((a) => <li key={a.id_asignatura} className="min-w-0 rounded-md border border-slate-200 px-3 py-2"><span className="block text-xs font-medium text-slate-500">{a.clave}</span><span className="block break-words text-slate-900">{a.nombre}</span></li>)}
+              {materias.map((a) => <li key={a.id_asignatura} className="min-w-0 rounded-md border border-slate-200 px-3 py-2"><span className="block text-xs font-medium text-slate-500">{a.clave}</span><span className="block break-words text-slate-900">{a.nombre}</span></li>)}
             </ul>
           )}
         </section>
@@ -219,24 +220,31 @@ export function MentorUeDetallePage() {
   if (cargando && !d) return <Cargando />
   if (error || !d) return <Alerta>{error}</Alerta>
   const nf = (p: number) => d.formatos.find((f) => f.clave === 'N' && f.parcial === p)
+  // Los parciales 2 y 3 se abren cuando el anterior ya se evaluó y el alumno envió el reporte (academy valida lo mismo)
+  const bloqueo = (p: number) => {
+    if (p === 1 || nf(p)?.estatus_evaluacion === 'EVALUADO') return null
+    if (nf(p - 1)?.estatus_evaluacion !== 'EVALUADO') return `Se abre al cerrar la evaluación del parcial ${p - 1}.`
+    return (nf(p)?.estatus ?? 'BORRADOR') === 'BORRADOR' ? 'Se abre cuando el alumno envíe el reporte a revisión.' : null
+  }
   return (
     <div className="space-y-6">
       <Link to="/mentor-ue" className="text-sm text-brand-600 hover:underline">← Volver a alumnos asignados</Link>
-      <Cabecera d={d} />
+      <Cabecera d={d} soloUe />
       <Card title={`Reportes del cuatrimestre en curso: ${d.cuatrimestre}º`}>
         <div className="grid gap-3 sm:grid-cols-3">
           {[1, 2, 3].map((p) => {
             const f = nf(p)
+            const motivo = bloqueo(p)
             return (
-              <button key={p} type="button" onClick={() => setAbierto(abierto === p ? null : p)} className={`rounded-md border p-3 text-left ${abierto === p ? 'border-brand-400 bg-brand-50' : 'border-slate-200 hover:border-brand-400 hover:bg-brand-50'}`}>
-                <p className="text-sm font-semibold text-slate-700">Parcial {p}</p>
+              <button key={p} type="button" disabled={!!motivo} onClick={() => setAbierto(abierto === p ? null : p)} className={`rounded-md border p-3 text-left ${motivo ? 'cursor-not-allowed border-slate-200 bg-slate-50' : abierto === p ? 'border-brand-400 bg-brand-50' : 'border-slate-200 hover:border-brand-400 hover:bg-brand-50'}`}>
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">{motivo && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-slate-500" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" /></svg>}Parcial {p}{motivo && <span className="font-normal text-slate-500">· Bloqueado</span>}</p>
                 <span className="mt-1 flex flex-wrap gap-1"><Badge>{f?.estatus ?? 'BORRADOR'}</Badge><Badge>{f?.estatus_evaluacion ?? 'PENDIENTE'}</Badge></span>
-                <p className="mt-2 text-xs font-medium text-brand-600">{abierto === p ? '▾ Ocultar evaluación' : '▸ Ver detalles / evaluar'}</p>
+                <p className={`mt-2 text-xs ${motivo ? 'text-slate-600' : 'font-medium text-brand-600'}`}>{motivo ?? (abierto === p ? '▾ Ocultar evaluación' : '▸ Ver detalles / evaluar')}</p>
               </button>
             )
           })}
         </div>
-        {abierto && <div className="mt-4 border-t border-slate-100 pt-4"><EvaluacionParcial idAsignacion={d.id_asignacion} parcial={abierto} puedeCalificar={d.estatus === 'ACTIVA'} alCambiar={recargar} /></div>}
+        {abierto && !bloqueo(abierto) && <div className="mt-4 border-t border-slate-100 pt-4"><EvaluacionParcial idAsignacion={d.id_asignacion} parcial={abierto} puedeCalificar={d.estatus === 'ACTIVA'} alCambiar={recargar} /></div>}
       </Card>
       <CierreCuatrimestre idAsignacion={d.id_asignacion} idFormatoO={d.formatos.find((f) => f.clave === 'O')?.id_rel} />
       <Card title="Formatos del alumno (consulta)">

@@ -92,6 +92,7 @@ export interface Escala {
 }
 
 export interface Asignatura {
+  ambito_evaluacion?: 'IE' | 'UE' | null // quién la evalúa: Institución Educativa o Unidad Económica
   id_asignatura: number
   clave: string
   nombre: string

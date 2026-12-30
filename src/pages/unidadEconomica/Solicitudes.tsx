@@ -61,7 +61,7 @@ export function SolicitudesUePage() {
           ]} />
         )}
       </Card>
-      <Modal open={!!ver} title={ver?.alumno?.nombre_completo ?? 'Solicitud'} onClose={() => !guardando && setVer(null)} footer={ver && esNueva(ver) ? <>
+      <Modal conX open={!!ver} title={ver?.alumno?.nombre_completo ?? 'Solicitud'} onClose={() => !guardando && setVer(null)} footer={ver && esNueva(ver) ? <>
         <Button variant="danger" disabled={guardando || !respuesta.trim()} onClick={() => responder(false)}>Cancelar solicitud</Button>
         <Button disabled={guardando} onClick={() => responder(true)}>Aceptar alumno</Button>
       </> : undefined}>
